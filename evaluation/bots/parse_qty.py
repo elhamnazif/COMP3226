@@ -3,6 +3,11 @@ import json
 import pandas as pd
 import unicodedata
 
+from testbed import result_dir
+
+QTY_FILE = result_dir("stock_scrape") / "curl_qtys.txt"
+ITEMS_FILE = result_dir("stock_scrape") / "curl_items.txt"
+
 def StrDropWhile(s,c):
     cutoff = 0
 
@@ -47,16 +52,16 @@ class ItemParser(HTMLParser):
 if __name__ == "__main__":
 
     try:
-        with open("curl_qtys.txt", 'r') as f:
+        with open(QTY_FILE, 'r', encoding="utf-8") as f:
             qty = QuantityParser()
             qty.feed(f.read())
 
             print(qty.df)
 
-        with open("curl_items.txt", 'r') as f:
+        with open(ITEMS_FILE, 'r', encoding="utf-8") as f:
             itm = ItemParser()
             itm.feed(f.read())
 
             print(itm.df)
     except FileNotFoundError:
-        print("One or more files do not exist! Run Scrape.py first!")
+        print("One or more files do not exist! Run scrape_stock.py first!")

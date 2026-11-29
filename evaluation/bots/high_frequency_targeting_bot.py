@@ -1,3 +1,4 @@
+import argparse
 import asyncio
 from playwright.async_api import async_playwright
 from playwright.async_api import expect
@@ -6,7 +7,11 @@ import pandas as pd
 import re
 import time as t
 
-async def main():
+from testbed import add_base_url_argument, DEFAULT_BASE_URL, result_dir
+
+OUT_DIR = result_dir("high_frequency_targeting")
+
+async def main(base_url=DEFAULT_BASE_URL):
     pageTimes = []
     totalStart = t.perf_counter()
 
@@ -15,7 +20,7 @@ async def main():
         browser = await p['chromium'].launch()
         page = await browser.new_page()
 
-        await page.goto('127.0.0.1:3000', wait_until='networkidle')
+        await page.goto(base_url, wait_until='networkidle')
 
         #Clear pop-ups
         await page.get_by_role('button', name="Close Welcome Banner").click()
@@ -151,13 +156,13 @@ async def main():
         if(checkoutBtn and len(df) > 0):
             await expect(checkoutBtn).not_to_be_disabled()
 
-            await page.screenshot(path='proof.png')
+            await page.screenshot(path=OUT_DIR / 'proof.png')
 
             await checkoutBtn.click()
 
             print("Done!")
         else:
-            await page.screenshot(path='failed.png')
+            await page.screenshot(path=OUT_DIR / 'failed.png')
 
             print('Failed final checkout!')
 
@@ -170,4 +175,6 @@ async def main():
     print(f"Took {totalTime} to order {df['ordered'].sum()} items")
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(description="Add every in-stock product to the basket and check out")
+    add_base_url_argument(parser)
+    asyncio.run(main(parser.parse_args().base_url))

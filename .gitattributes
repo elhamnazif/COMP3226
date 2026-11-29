@@ -1,0 +1,3 @@
+evaluation/bots/rapid_cart_bot.py -text
+evaluation/bots/same_account_checkout_replay_bot.py -text
+evaluation/bots/multi_session_scalping_bot.py -text

@@ -1,19 +1,21 @@
+import argparse
 import requests
 import threading
 import time
 import csv
-import os
 import getpass
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+
+from testbed import add_base_url_argument, register_account, result_file
 
 
 # ==========================================
 # 1. CONFIGURATION
 # ==========================================
 
-BASE_URL = "http://localhost:3000"
+BASE_URL = "http://127.0.0.1:3000"
 
 PRODUCTS = [
     {"ProductId": 20, "quantity": 1},
@@ -23,35 +25,26 @@ PRODUCTS = [
 
 NUMBER_OF_CHECKOUT_REQUESTS = 3
 
-RESULTS_DIR = "results"
-
-CSV_FILE = os.path.join(
-    RESULTS_DIR,
-    "same_account_checkout_replay_results.csv"
-)
+BOT_NAME = "same_account_checkout_replay"
+CSV_FILE = None
 
 TIMEOUT = 15
-
-os.makedirs(RESULTS_DIR, exist_ok=True)
-
-# Restrict the experiment to the local testbed.
-if BASE_URL not in (
-    "http://localhost:3000",
-    "http://127.0.0.1:3000"
-):
-    raise ValueError("This script is restricted to local Juice Shop.")
 
 
 # ==========================================
 # 2. AUTHENTICATION
 # ==========================================
 
-def login():
+def login(ask_credentials=False):
 
     print("\n=== LOGIN ===")
 
-    email = input("Test account email: ")
-    password = getpass.getpass("Test account password: ")
+    if ask_credentials:
+        email = input("Test account email: ")
+        password = getpass.getpass("Test account password: ")
+    else:
+        email, password = register_account(BASE_URL, "checkout-replay")
+        print(f"[INFO] Registered test account: {email}")
 
     session = requests.Session()
 
@@ -278,6 +271,18 @@ def save_results(results):
 # ==========================================
 
 def main():
+    global BASE_URL, CSV_FILE
+
+    parser = argparse.ArgumentParser(
+        description="Same-account concurrent checkout replay bot")
+    add_base_url_argument(parser)
+    parser.add_argument("--ask-credentials", action="store_true",
+                        help="type in an existing account")
+    parser.add_argument("--yes", action="store_true",
+                        help="don't ask before running")
+    args = parser.parse_args()
+    BASE_URL = args.base_url
+    CSV_FILE = result_file(BOT_NAME)
 
     print("=" * 55)
 
@@ -309,7 +314,7 @@ def main():
     print("- This experiment may create an actual test order.")
     print("- Use only your local Juice Shop instance.")
 
-    confirmation = input(
+    confirmation = "RUN" if args.yes else input(
         "\nType RUN to start the experiment: "
     )
 
@@ -323,7 +328,7 @@ def main():
     try:
 
         # Login.
-        session, basket_id, token = login()
+        session, basket_id, token = login(args.ask_credentials)
 
         # Add all selected products once.
         add_products(session, basket_id)

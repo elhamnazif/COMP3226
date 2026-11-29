@@ -14,6 +14,8 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
 
+from testbed import RESULTS_ROOT
+
 
 def local_url(value):
     parsed = urlsplit(value)
@@ -172,7 +174,7 @@ def main():
     parser.add_argument("--delay", type=int, default=5, help="Seconds between attempts")
     parser.add_argument("--dwell", type=int, default=2, help="Seconds at address selection")
     parser.add_argument("--headless", action="store_true")
-    parser.add_argument("--output", default="bot_results")
+    parser.add_argument("--output", default=str(RESULTS_ROOT / "checkout_abandonment"))
     args = parser.parse_args()
     if not 1 <= args.runs <= 100 or not 1 <= args.items <= 5:
         parser.error("Use 1-100 runs and 1-5 products per cart")

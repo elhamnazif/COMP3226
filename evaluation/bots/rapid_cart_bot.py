@@ -8,17 +8,19 @@ One authenticated account repeatedly adds different products,
 updates quantities where permitted, and removes basket items.
 """
 
+import argparse
 import requests
 import time
 import csv
-import os
 import sys
 
 from datetime import datetime
 from getpass import getpass
 
+from testbed import add_base_url_argument, register_account, result_file
+
 # CONFIGURATION
-TARGET_BASE = "http://localhost:3000"
+TARGET_BASE = "http://127.0.0.1:3000"
 
 # Previously inspected products:
 # 20: stock 5, per-user limit 5
@@ -29,7 +31,7 @@ PRODUCT_IDS = [20, 33, 45]
 NUM_ROUNDS = 5
 DELAY_SECONDS = 0.10
 
-RESULT_FILE = "results/rapid_cart_results_updated.csv"
+BOT_NAME = "rapid_cart"
 
 
 def check_service():
@@ -46,11 +48,14 @@ def check_service():
         sys.exit(1)
 
 
-def login_client(session):
-    print("\nEnter your local Juice Shop test account.")
-
-    email = input("Email: ").strip()
-    password = getpass("Password: ")
+def login_client(session, ask_credentials=False):
+    if ask_credentials:
+        print("\nEnter your local Juice Shop test account.")
+        email = input("Email: ").strip()
+        password = getpass("Password: ")
+    else:
+        email, password = register_account(TARGET_BASE, "rapid-cart")
+        print(f"[+] Registered test account: {email}")
 
     response = session.post(
         f"{TARGET_BASE}/rest/user/login",
@@ -225,7 +230,7 @@ def simulate_rapid_cart_bot(session, basket_id, records):
 
 
 def save_results(records):
-    os.makedirs("results", exist_ok=True)
+    path = result_file(BOT_NAME)
 
     fields = [
         "timestamp",
@@ -237,16 +242,25 @@ def save_results(records):
     ]
 
     with open(
-        RESULT_FILE, "w", newline="", encoding="utf-8"
+        path, "w", newline="", encoding="utf-8"
     ) as file:
         writer = csv.DictWriter(file, fieldnames=fields)
         writer.writeheader()
         writer.writerows(records)
 
-    print(f"[+] CSV saved: {RESULT_FILE}")
+    print(f"[+] CSV saved: {path}")
 
 
 def main():
+    global TARGET_BASE
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_base_url_argument(parser)
+    parser.add_argument("--ask-credentials", action="store_true",
+                        help="type in an existing account")
+    args = parser.parse_args()
+    TARGET_BASE = args.base_url
+
     check_service()
 
     print("=" * 65)
@@ -257,7 +271,7 @@ def main():
     records = []
 
     try:
-        basket_id = login_client(session)
+        basket_id = login_client(session, args.ask_credentials)
 
         elapsed = simulate_rapid_cart_bot(
             session, basket_id, records

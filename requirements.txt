@@ -1,0 +1,13 @@
+# from uv.lock: uv export --no-hashes --no-header --no-annotate -o requirements.txt
+certifi==2026.11.20
+charset-normalizer==3.5.3
+greenlet==3.5.6
+idna==3.20
+numpy==2.4.6 ; python_full_version < '3.12'
+numpy==2.5.5 ; python_full_version >= '3.12'
+pandas==3.1.1
+playwright==1.65.2
+python-dateutil==4.0.0
+requests==2.34.2
+tzdata==2026.6
+urllib3==2.8.0

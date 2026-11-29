@@ -1,0 +1,12 @@
+[project]
+name = "comp3226-bot-or-not"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "pandas>=3.1",
+    "playwright>=1.65",
+    "requests>=2.34",
+]
+
+[tool.uv]
+package = false

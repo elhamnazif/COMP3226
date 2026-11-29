@@ -1,5 +1,7 @@
 # Direct API Purchase Bot
 
+> Now in the group repo: see README.txt for setup. Output goes to `results/raw/direct_api_purchase/`.
+
 Runs sequential local Juice Shop purchases using HTTP requests only. No browser,
 mouse movements or Playwright. Python 3.10+ standard library only; no pip install.
 

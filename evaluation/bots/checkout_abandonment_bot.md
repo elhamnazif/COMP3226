@@ -1,5 +1,7 @@
 # Local Juice Shop checkout abandonment bot
 
+> Now in the group repo: see README.txt for setup. Output goes to `results/raw/checkout_abandonment/`.
+
 The Python Playwright script creates a dedicated test account, opens a visible
 Chromium browser, logs in, adds three products with browser clicks, opens the
 basket, clicks Checkout, waits at address selection, and returns to the catalogue.

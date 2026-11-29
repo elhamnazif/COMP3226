@@ -17,6 +17,8 @@ import sys
 import time
 from urllib import error, parse, request
 
+from testbed import RESULTS_ROOT
+
 VERSION = "1.0"
 
 
@@ -308,7 +310,7 @@ def main():
     parser.add_argument("--product-ids", help="Comma-separated IDs; replaces automatic --items selection")
     parser.add_argument("--delay", type=float, default=5, help="Pause between sequential orders in seconds")
     parser.add_argument("--timeout", type=float, default=20)
-    parser.add_argument("--output", default="api_purchase_results")
+    parser.add_argument("--output", default=str(RESULTS_ROOT / "direct_api_purchase"))
     args = parser.parse_args()
     if not 1 <= args.runs <= 100 or not 1 <= args.items <= 5:
         parser.error("Use 1-100 runs and 1-5 items")

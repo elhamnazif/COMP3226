@@ -12,24 +12,26 @@ Checkout creates real orders in the local Juice Shop database
 and deducts inventory. Use disposable test accounts and data.
 """
 
+import argparse
 import requests
 import time
 import csv
-import os
 import threading
 
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
 from getpass import getpass
 
+from testbed import add_base_url_argument, register_account, result_file
+
 # CONFIGURATION
-TARGET_BASE = "http://localhost:3001"
+TARGET_BASE = "http://127.0.0.1:3000"
 
 PRODUCT_ID = 42
 EXPECTED_INITIAL_STOCK = 1
 NUM_SESSIONS = 3
 
-RESULT_FILE = "results/multi_session_checkout_results.csv"
+BOT_NAME = "multi_session_scalping"
 
 records = []
 records_lock = threading.Lock()
@@ -67,16 +69,22 @@ def get_initial_stock():
     )
 
 
-def get_test_accounts():
+def get_test_accounts(ask_credentials=False):
     accounts = []
 
-    print("\nEnter your three independent local test accounts.")
+    if ask_credentials:
+        print("\nEnter your three independent local test accounts.")
+    else:
+        print(f"\n[*] Registering {NUM_SESSIONS} fresh test accounts.")
 
     for i in range(NUM_SESSIONS):
-        print(f"\nAccount {i + 1}")
-
-        email = input("Email: ").strip()
-        password = getpass("Password: ")
+        if ask_credentials:
+            print(f"\nAccount {i + 1}")
+            email = input("Email: ").strip()
+            password = getpass("Password: ")
+        else:
+            email, password = register_account(TARGET_BASE, f"scalper{i + 1}")
+            print(f"[+] Session-{i + 1}: {email}")
 
         accounts.append({
             "name": f"Session-{i + 1}",
@@ -266,7 +274,7 @@ def simulate_session(account, add_barrier, checkout_barrier):
 
 
 def save_results():
-    os.makedirs("results", exist_ok=True)
+    path = result_file(BOT_NAME)
 
     with records_lock:
         results = list(records)
@@ -284,13 +292,13 @@ def save_results():
     ]
 
     with open(
-        RESULT_FILE, "w", newline="", encoding="utf-8"
+        path, "w", newline="", encoding="utf-8"
     ) as file:
         writer = csv.DictWriter(file, fieldnames=fields)
         writer.writeheader()
         writer.writerows(results)
 
-    print(f"[+] CSV saved: {RESULT_FILE}")
+    print(f"[+] CSV saved: {path}")
 
 
 def check_final_stock():
@@ -305,6 +313,15 @@ def check_final_stock():
 
 
 def main():
+    global TARGET_BASE
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_base_url_argument(parser)
+    parser.add_argument("--ask-credentials", action="store_true",
+                        help="type in existing accounts")
+    args = parser.parse_args()
+    TARGET_BASE = args.base_url
+
     check_service()
 
     print("=" * 65)
@@ -324,7 +341,7 @@ def main():
             )
             return
 
-        accounts = get_test_accounts()
+        accounts = get_test_accounts(args.ask_credentials)
 
         add_barrier = threading.Barrier(NUM_SESSIONS)
         checkout_barrier = threading.Barrier(NUM_SESSIONS)

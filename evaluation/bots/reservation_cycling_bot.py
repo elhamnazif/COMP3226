@@ -1,17 +1,21 @@
+import argparse
 import asyncio
 from playwright.async_api import async_playwright
 from playwright.async_api import expect
 import random as r
 import string
 import pandas as pd
-from COMP3226.ParseQty import QuantityParser, ItemParser
-import COMP3226.JuiceShopFunctions as js
+from parse_qty import ITEMS_FILE, QTY_FILE, QuantityParser, ItemParser
+import juice_shop_functions as js
+from testbed import add_base_url_argument, DEFAULT_BASE_URL, result_dir
 
 import time as t
 
 EMAIL_DOMAINS = ['gmail','yahoo','hotmail','mac']
 NHOLDS = 10
-ACC_LOG = "accounts.txt"
+OUT_DIR = result_dir("reservation_cycling")
+ACC_LOG = OUT_DIR / "accounts.txt"
+BASE_URL = DEFAULT_BASE_URL
 
 async def Hoard(limited):
     roundTimes = []
@@ -42,7 +46,7 @@ async def Hoard(limited):
                 roundTimes.append({"time":t.perf_counter() - roundStart,"bought":bought})
         except Exception as e:
             #Take a screenshot if anything fails
-            await page.screenshot(path="fail.png")
+            await page.screenshot(path=OUT_DIR / "fail.png")
             raise e
 
         print("Done!")
@@ -61,7 +65,7 @@ async def burnHold(toBuy, page):
 
     ##Create new account
 
-    await page.goto('127.0.0.1:3000/#/register', wait_until='networkidle')
+    await page.goto(f'{BASE_URL}/#/register', wait_until='networkidle')
 
     #Clear pop-ups (if they exist)
     if((await page.get_by_role('button', name="Close Welcome Banner").count()) > 0):
@@ -81,7 +85,7 @@ async def burnHold(toBuy, page):
     secQIndex = r.randint(0,13)
     secQAns = RandomString((5,7), None)
 
-    accData = js.Account(email, pwd, secQIndex, secQAns)
+    accData = js.Account(email, pwd, secQIndex, secQAns, ACC_LOG)
     print("Making a new account")
     print(accData)
     accData.writeOut()
@@ -187,16 +191,20 @@ def RandomStringMain(length, dist):
     return out
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Hold limited-stock items across throwaway accounts")
+    add_base_url_argument(parser)
+    BASE_URL = parser.parse_args().base_url
+
     ##Setting up the dataframe
 
     qtyP = QuantityParser()
     itmP = ItemParser()
 
     #Reading from curls
-    with open('curl_qtys.txt', 'r', encoding="utf-8") as f:
+    with open(QTY_FILE, 'r', encoding="utf-8") as f:
         qtyP.feed(f.read())
 
-    with open('curl_items.txt', 'r', encoding="utf-8") as f:
+    with open(ITEMS_FILE, 'r', encoding="utf-8") as f:
         itmP.feed(f.read())
 
     if(len(qtyP.df) > 0):
