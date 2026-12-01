@@ -12,9 +12,9 @@ Third-party code:
                             Docker image (bkimminich/juice-shop:v20.3.0)
 
 Our code and data:
-  docker-compose.yml        Starts Juice Shop with a healthcheck
+  docker-compose.yml        Starts Juice Shop and the proxy
   target/                   Testbed scripts (precondition check and reset)
-  src/                      Defensive middleware (not written yet)
+  src/                      Defensive middleware (reverse proxy)
   evaluation/bots/          Attack and workload bots
   results/raw/<bot>/        Raw bot output, one timestamped file/folder per run
   pyproject.toml, uv.lock   Python dependencies (requirements.txt is exported
@@ -50,16 +50,42 @@ accounts, baskets, and orders and restoring stock:
 
   uv run python target/reset.py
 
-Stop Juice Shop:
+Stop everything:
 
   docker compose down
 
-Target URL: http://127.0.0.1:3000 (unprotected baseline, direct to Juice Shop).
+  http://127.0.0.1:3000   Juice Shop directly (unprotected baseline)
+  http://127.0.0.1:8080   Juice Shop behind our proxy
+
+Proxy (src/)
+
+proxy.py forwards everything to Juice Shop and logs each request to
+results/raw/proxy/<start time>.csv. On top of that:
+
+  checkout_guard.py  one checkout per basket at a time, and re-checks stock
+                     before a checkout goes through
+  limiter.py         token bucket per session, slower for higher bot scores
+  captcha.py         sessions scoring 0.7+ get a challenge; passing it reset
+                     their rate limit
+  scoring.py         where the detection plugs in. bot_score() returns 0 for
+                     now, so CAPTCHA and blocking (0.9+, checkout only) never
+                     trigger yet
+  config.py          thresholds and rates
+
+Parts can be switched off for the ablation runs, e.g.
+
+  RATE_LIMIT=0 CAPTCHA=0 docker compose up -d --wait
+
+(flags: SCORING, RATE_LIMIT, CAPTCHA, BLOCK, CHECKOUT_GUARD, all on by default)
+
+To run it outside Docker against Juice Shop on :3000:
+
+  uv run python src/proxy.py
 
 Bots (evaluation/bots/)
 
 Every bot takes --base-url (default http://127.0.0.1:3000, the unprotected
-baseline) so the same script can target the defensive proxy later. Output
+baseline). Use --base-url http://127.0.0.1:8080 to go through the proxy. Output
 goes to results/raw/<bot>/. Bots that need accounts register fresh throwaway
 ones, so they run unattended after a reset.
 

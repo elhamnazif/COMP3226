@@ -3,6 +3,7 @@ name = "comp3226-bot-or-not"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
+    "aiohttp>=3.14.5",
     "pandas>=3.1",
     "playwright>=1.65",
     "requests>=2.34",

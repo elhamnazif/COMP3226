@@ -12,3 +12,21 @@ services:
         - "fetch('http://127.0.0.1:3000/rest/admin/application-version').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
       interval: 5s
       start_period: 120s
+
+  proxy:
+    build: ./src
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      UPSTREAM: http://juice-shop:3000
+      LOG_DIR: /logs
+      SCORING: ${SCORING:-1}
+      RATE_LIMIT: ${RATE_LIMIT:-1}
+      CAPTCHA: ${CAPTCHA:-1}
+      BLOCK: ${BLOCK:-1}
+      CHECKOUT_GUARD: ${CHECKOUT_GUARD:-1}
+    volumes:
+      - ./results/raw/proxy:/logs
+    depends_on:
+      juice-shop:
+        condition: service_healthy
