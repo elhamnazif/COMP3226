@@ -1,7 +1,4 @@
-"""Reverse proxy in front of Juice Shop.
-
-    uv run python src/proxy.py      (or: docker compose up -d --wait)
-"""
+"""Reverse proxy in front of Juice Shop."""
 
 import asyncio
 import csv
@@ -19,8 +16,6 @@ import scoring
 from limiter import limiter
 from session import session_id
 
-# connection-specific headers can't be passed on as-is
-# https://www.rfc-editor.org/rfc/rfc9110#section-7.6.1
 SKIP_HEADERS = {"connection", "keep-alive", "proxy-connection", "te", "trailer",
                 "transfer-encoding", "upgrade", "host", "content-length"}
 
@@ -37,8 +32,48 @@ async def forward(request, body):
             request.method, config.UPSTREAM + request.path_qs,
             headers=copy_headers(request.headers), data=body or None, allow_redirects=False,
         ) as resp:
-            return web.Response(status=resp.status, body=await resp.read(),
-                                headers=copy_headers(resp.headers))
+            resp_body = await resp.read()
+            headers = copy_headers(resp.headers)
+            
+            if "text/html" in headers.get("Content-Type", "") and request.method == "GET":
+                try:
+                    html_text = resp_body.decode('utf-8')
+                    injected_script = f"""
+                    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+                    <script>
+                    (function() {{
+                        const originalSend = XMLHttpRequest.prototype.send;
+                        XMLHttpRequest.prototype.send = function(body) {{
+                            const xhr = this;
+                            if (xhr.__url && xhr.__url.includes('/rest/basket/') && xhr.__url.includes('/checkout')) {{
+                                const args = arguments;
+                                turnstile.render(document.body, {{
+                                    sitekey: '{config.TURNSTILE_SITE_KEY}',
+                                    callback: function(token) {{
+                                        xhr.setRequestHeader('X-Turnstile-Token', token);
+                                        originalSend.apply(xhr, args);
+                                    }}
+                                }});
+                                return; // 暂停发送
+                            }}
+                            originalSend.apply(xhr, arguments);
+                        }};
+                        
+                        const originalOpen = XMLHttpRequest.prototype.open;
+                        XMLHttpRequest.prototype.open = function(method, url) {{
+                            this.__url = url;
+                            return originalOpen.apply(this, arguments);
+                        }};
+                    }})();
+                    </script>
+                    """
+                    if "</body>" in html_text:
+                        html_text = html_text.replace("</body>", injected_script + "</body>")
+                        resp_body = html_text.encode('utf-8')
+                except Exception as e:
+                    print(f"HTML Injection failed: {e}")
+
+            return web.Response(status=resp.status, body=resp_body, headers=headers)
     except aiohttp.ClientError:
         return web.json_response({"error": "Juice Shop is unreachable"}, status=502)
 
@@ -57,7 +92,6 @@ async def forward_websocket(request):
     url = config.UPSTREAM.replace("http", "ws", 1) + request.path_qs
     async with request.app["client"].ws_connect(url) as server:
         tasks = [asyncio.create_task(pipe(browser, server)), asyncio.create_task(pipe(server, browser))]
-        # when either side closes, stop both
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         for task in tasks:
             task.cancel()
@@ -65,7 +99,6 @@ async def forward_websocket(request):
 
 
 async def handle(request):
-    # socket.io keeps polling over HTTP forever if its websocket can't connect
     if request.headers.get("Upgrade", "").lower() == "websocket":
         return await forward_websocket(request)
 
@@ -77,8 +110,21 @@ async def handle(request):
 
     if config.BLOCK and score >= config.BLOCK_AT and checkout_guard.is_checkout(request):
         resp, action = web.json_response({"error": "blocked"}, status=403), "blocked"
+        
     elif config.CAPTCHA and score >= config.CAPTCHA_AT and session not in captcha.verified:
-        resp, action = captcha.challenge(request), "captcha"
+        if checkout_guard.is_checkout(request):
+            token = request.headers.get("X-Turnstile-Token")
+            is_valid = await captcha.verify_turnstile(token) if token else False
+            
+            if is_valid:
+                captcha.verified.add(session)
+                resp = await forward(request, body)
+                action = "captcha_passed"
+            else:
+                resp, action = web.json_response({"error": "Invalid or missing CAPTCHA token"}, status=403), "captcha_failed"
+        else:
+            resp, action = captcha.challenge(request), "captcha_redirect"
+            
     else:
         if config.RATE_LIMIT and request.path.startswith(("/api/", "/rest/")):
             if await limiter.wait(session, score):
@@ -106,7 +152,6 @@ async def setup(app):
     log_file = open(log_path, "w", newline="", encoding="utf-8", buffering=1)
     app["log"] = csv.DictWriter(log_file, LOG_FIELDS)
     app["log"].writeheader()
-    # keep juice shop's gzip as it is
     app["client"] = aiohttp.ClientSession(auto_decompress=False)
     print(f"Proxying :{config.PORT} -> {config.UPSTREAM}, logging to {log_path}")
     yield
