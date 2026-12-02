@@ -48,7 +48,7 @@ async def verify_turnstile(token: str) -> bool:
     if not token:
         return False
     data = {
-        "secret": config.TURNSTILE_SECRET_KEY,
+        "secret": TURNSTILE_SECRET_KEY,
         "response": token
     }
     async with aiohttp.ClientSession() as session:
