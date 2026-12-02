@@ -54,8 +54,10 @@ INJECTED_HTML = r"""
     var widgetId = null;
     var widgetContainer = null;
     var currentToken = null;
-    var pendingXHR = null;
-    var pendingBody = null;
+    var pendingCheckout = null;
+
+    // Track XHR metadata without relying on custom properties on XHR objects.
+    var xhrRequests = new WeakMap();
 
     var originalOpen = XMLHttpRequest.prototype.open;
     var originalSend = XMLHttpRequest.prototype.send;
@@ -78,28 +80,78 @@ INJECTED_HTML = r"""
         }
     }
 
-    function sendPendingRequest(token) {
-        if (!pendingXHR || !token) return;
+    function isOrderSummary() {
+        return window.location.hash.indexOf("#/order-summary") === 0;
+    }
 
-        var xhr = pendingXHR;
-        var body = pendingBody;
+    function isCheckoutUrl(url) {
+        try {
+            var parsed = new URL(url, window.location.href);
 
-        pendingXHR = null;
-        pendingBody = null;
+            return (
+                parsed.pathname.indexOf("/rest/basket/") !== -1 &&
+                /\/rest\/basket\/[^/]+\/checkout\/?$/i.test(
+                    parsed.pathname
+                )
+            );
+        } catch (error) {
+            return /\/rest\/basket\/[^/]+\/checkout(?:[?#]|$)/i.test(
+                String(url || "")
+            );
+        }
+    }
+
+    function getTurnstileToken() {
+        var token = currentToken;
+
+        if (
+            (!token || typeof token !== "string") &&
+            window.turnstile
+        ) {
+            try {
+                if (widgetId !== null) {
+                    token = window.turnstile.getResponse(widgetId);
+                }
+
+                if (!token) {
+                    token = window.turnstile.getResponse();
+                }
+            } catch (error) {
+                console.warn("Turnstile token retrieval failed:", error);
+            }
+        }
+
+        return (
+            typeof token === "string" && token.length > 0
+                ? token
+                : null
+        );
+    }
+
+    function sendPendingCheckout(token) {
+        if (!pendingCheckout || !token) return;
+
+        var pending = pendingCheckout;
+        pendingCheckout = null;
         currentToken = null;
 
         try {
-            xhr.setRequestHeader("X-Turnstile-Token", token);
+            pending.xhr.setRequestHeader(
+                "X-Turnstile-Token",
+                token
+            );
 
-            console.log("Turnstile: sending queued checkout", {
+            console.log("Turnstile: token attached to queued checkout.", {
                 tokenPresent: true,
                 tokenLength: token.length
             });
 
-            originalSend.call(xhr, body);
+            originalSend.call(pending.xhr, pending.body);
         } catch (error) {
-            showMessage("Unable to submit checkout. Please try again.");
-            console.error("Checkout submission error:", error);
+            console.error("Queued checkout submission failed:", error);
+            showMessage(
+                "Unable to submit checkout. Please try again."
+            );
         }
     }
 
@@ -108,17 +160,23 @@ INJECTED_HTML = r"""
     };
 
     window.__checkoutTurnstileSuccess = function (token) {
+        if (typeof token !== "string" || token.length === 0) {
+            currentToken = null;
+            showMessage("Verification failed. Please try again.");
+            return;
+        }
+
         currentToken = token;
 
         console.log("Turnstile verification callback:", {
-            tokenReceived: typeof token === "string" && token.length > 0,
-            tokenLength: typeof token === "string" ? token.length : 0
+            tokenReceived: true,
+            tokenLength: token.length
         });
 
         hideMessage();
 
-        if (pendingXHR) {
-            sendPendingRequest(token);
+        if (pendingCheckout) {
+            sendPendingCheckout(token);
         }
     };
 
@@ -139,20 +197,20 @@ INJECTED_HTML = r"""
     };
 
     function ensureWidget() {
-        var isOrderSummary =
-            window.location.hash.startsWith("#/order-summary");
-
         var oldContainer = document.getElementById(
             "turnstile-checkout-container"
         );
 
-        if (!isOrderSummary) {
+        if (!isOrderSummary()) {
             if (oldContainer) {
                 if (window.turnstile && widgetId !== null) {
                     try {
                         window.turnstile.remove(widgetId);
                     } catch (error) {
-                        console.warn("Turnstile removal warning:", error);
+                        console.warn(
+                            "Turnstile removal warning:",
+                            error
+                        );
                     }
                 }
 
@@ -162,9 +220,7 @@ INJECTED_HTML = r"""
             widgetContainer = null;
             widgetId = null;
             currentToken = null;
-            pendingXHR = null;
-            pendingBody = null;
-
+            pendingCheckout = null;
             return;
         }
 
@@ -187,7 +243,10 @@ INJECTED_HTML = r"""
             widgetContainer &&
             document.contains(widgetContainer)
         ) {
-            if (widgetContainer.nextSibling !== button) {
+            if (
+                widgetContainer.parentNode !== button.parentNode ||
+                widgetContainer.nextSibling !== button
+            ) {
                 button.parentNode.insertBefore(
                     widgetContainer,
                     button
@@ -236,7 +295,9 @@ INJECTED_HTML = r"""
                 theme: "light"
             });
         } catch (error) {
-            showMessage("Unable to display security verification.");
+            showMessage(
+                "Unable to display security verification."
+            );
             console.error("Turnstile render error:", error);
         }
     }
@@ -280,30 +341,38 @@ INJECTED_HTML = r"""
         ensureWidget();
     }
 
+    // Record each XHR's method and URL when the application opens it.
     XMLHttpRequest.prototype.open = function (method, url) {
-        this.__checkoutMethod = String(method || "").toUpperCase();
-        this.__checkoutUrl = String(url || "");
+        xhrRequests.set(this, {
+            method: String(method || "").toUpperCase(),
+            url: String(url || "")
+        });
 
         return originalOpen.apply(this, arguments);
     };
 
+    // Attach the Turnstile token before the browser sends checkout.
     XMLHttpRequest.prototype.send = function (body) {
         var xhr = this;
+        var request = xhrRequests.get(xhr);
 
-        var isCheckout =
-            xhr.__checkoutMethod === "POST" &&
-            /\/rest\/basket\/[^/]+\/checkout(?:[?#]|$)/i.test(
-                xhr.__checkoutUrl
-            );
+        var isCheckout = Boolean(
+            request &&
+            request.method === "POST" &&
+            isCheckoutUrl(request.url)
+        );
 
         if (!isCheckout) {
             return originalSend.apply(xhr, arguments);
         }
 
-        console.log("Turnstile: checkout request intercepted.");
+        console.log("Turnstile: checkout request detected.", {
+            method: request.method,
+            url: request.url
+        });
 
         xhr.addEventListener("load", function () {
-            console.log("Checkout response:", xhr.status);
+            console.log("Checkout response status:", xhr.status);
 
             if (xhr.status === 403) {
                 currentToken = null;
@@ -316,60 +385,72 @@ INJECTED_HTML = r"""
                     try {
                         window.turnstile.reset(widgetId);
                     } catch (error) {
-                        console.warn("Turnstile reset warning:", error);
+                        console.warn(
+                            "Turnstile reset warning:",
+                            error
+                        );
                     }
                 }
             }
         });
 
-        var token = currentToken;
-
-        if (!token && window.turnstile && widgetId !== null) {
-            try {
-                token = window.turnstile.getResponse(widgetId);
-            } catch (error) {
-                console.warn("Token retrieval warning:", error);
-            }
-        }
+        var token = getTurnstileToken();
 
         if (token) {
             currentToken = null;
 
             try {
-                xhr.setRequestHeader("X-Turnstile-Token", token);
+                xhr.setRequestHeader(
+                    "X-Turnstile-Token",
+                    token
+                );
 
-                console.log("Turnstile: checkout header attached.", {
-                    tokenPresent: true,
-                    tokenLength: token.length
-                });
+                console.log(
+                    "Turnstile: checkout header attached.",
+                    {
+                        tokenPresent: true,
+                        tokenLength: token.length
+                    }
+                );
 
                 return originalSend.call(xhr, body);
             } catch (error) {
-                showMessage("Unable to attach security verification.");
+                showMessage(
+                    "Unable to attach security verification."
+                );
                 console.error("Token header error:", error);
                 return;
             }
         }
 
-        if (pendingXHR) {
+        if (pendingCheckout) {
             showMessage(
                 "A checkout verification is already in progress."
             );
             return;
         }
 
-        pendingXHR = xhr;
-        pendingBody = body;
+        pendingCheckout = {
+            xhr: xhr,
+            body: body
+        };
 
         showMessage(
             "Please complete the security check above to continue."
+        );
+
+        console.log(
+            "Turnstile: checkout paused until verification completes."
         );
 
         return;
     };
 
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", startObserver);
+        document.addEventListener(
+            "DOMContentLoaded",
+            startObserver
+        );
     } else {
         startObserver();
     }
@@ -392,9 +473,13 @@ async def forward(request, body):
         ) as upstream_response:
 
             response_body = await upstream_response.read()
-            response_headers = copy_headers(upstream_response.headers)
+            response_headers = copy_headers(
+                upstream_response.headers
+            )
 
-            content_type = response_headers.get("Content-Type", "")
+            content_type = response_headers.get(
+                "Content-Type", ""
+            )
 
             if (
                 request.method == "GET"
@@ -413,7 +498,7 @@ async def forward(request, body):
                             "__SITE_KEY__",
                             html.escape(
                                 config.TURNSTILE_SITE_KEY,
-                                quote=True
+                                quote=True,
                             ),
                         )
                     )
@@ -432,7 +517,7 @@ async def forward(request, body):
                 except (UnicodeDecodeError, LookupError) as error:
                     print(
                         "HTML injection skipped:",
-                        type(error).__name__
+                        type(error).__name__,
                     )
 
             return web.Response(
@@ -442,7 +527,10 @@ async def forward(request, body):
             )
 
     except aiohttp.ClientError as error:
-        print("Upstream connection error:", type(error).__name__)
+        print(
+            "Upstream connection error:",
+            type(error).__name__,
+        )
 
         return web.json_response(
             {"error": "Juice Shop is unreachable"},
@@ -463,7 +551,10 @@ async def forward_websocket(request):
     browser = web.WebSocketResponse()
     await browser.prepare(request)
 
-    url = config.UPSTREAM.replace("http", "ws", 1) + request.path_qs
+    url = (
+        config.UPSTREAM.replace("http", "ws", 1)
+        + request.path_qs
+    )
 
     async with request.app["client"].ws_connect(url) as server:
         tasks = [
@@ -484,7 +575,8 @@ async def forward_websocket(request):
 
 def is_protected_write(request):
     return (
-        request.method.upper() in ("POST", "PUT", "PATCH", "DELETE")
+        request.method.upper()
+        in ("POST", "PUT", "PATCH", "DELETE")
         and request.path.startswith(("/api/", "/rest/"))
     )
 
@@ -496,7 +588,11 @@ async def handle(request):
     start = time.perf_counter()
     session = session_id(request)
 
-    score = scoring.bot_score(session) if config.SCORING else 0.0
+    score = (
+        scoring.bot_score(session)
+        if config.SCORING
+        else 0.0
+    )
 
     body = await request.read()
     action = "forwarded"
@@ -506,31 +602,27 @@ async def handle(request):
     )
     captcha_verified = ""
 
+    # CAPTCHA checkout verification must run before bot-score blocking
+    # so a checkout can be verified even when its score is high.
     if (
-        config.BLOCK
-        and score >= config.BLOCK_AT
-        and is_protected_write(request)
+        config.CAPTCHA
+        and checkout_guard.is_checkout(request)
     ):
-        resp = web.json_response(
-            {"error": "Request blocked due to suspicious activity"},
-            status=403,
+        token = request.headers.get(
+            "X-Turnstile-Token",
+            "",
         )
-
-        action = "blocked"
-
-    elif config.CAPTCHA and checkout_guard.is_checkout(request):
-        token = request.headers.get("X-Turnstile-Token", "")
 
         print(
             "Checkout CAPTCHA received:",
-            "token present" if token else "token missing"
+            "token present" if token else "token missing",
         )
 
         captcha_verified = await captcha.verify_turnstile(token)
 
         print(
             "Checkout CAPTCHA verification:",
-            "passed" if captcha_verified else "failed"
+            "passed" if captcha_verified else "failed",
         )
 
         if not captcha_verified:
@@ -540,6 +632,18 @@ async def handle(request):
             )
 
             action = "captcha_failed"
+
+        elif (
+            config.BLOCK
+            and score >= config.BLOCK_AT
+            and is_protected_write(request)
+        ):
+            resp = web.json_response(
+                {"error": "Request blocked due to suspicious activity"},
+                status=403,
+            )
+
+            action = "blocked"
 
         else:
             if (
@@ -553,7 +657,7 @@ async def handle(request):
                 resp, guard_action = await checkout_guard.checkout(
                     request,
                     body,
-                    forward
+                    forward,
                 )
 
                 if guard_action != "forwarded":
@@ -564,6 +668,18 @@ async def handle(request):
             else:
                 resp = await forward(request, body)
                 action = "captcha_passed"
+
+    elif (
+        config.BLOCK
+        and score >= config.BLOCK_AT
+        and is_protected_write(request)
+    ):
+        resp = web.json_response(
+            {"error": "Request blocked due to suspicious activity"},
+            status=403,
+        )
+
+        action = "blocked"
 
     else:
         if (
@@ -580,7 +696,7 @@ async def handle(request):
             resp, guard_action = await checkout_guard.checkout(
                 request,
                 body,
-                forward
+                forward,
             )
 
             if guard_action != "forwarded":
@@ -597,7 +713,7 @@ async def handle(request):
         "status": resp.status,
         "ms": round(
             (time.perf_counter() - start) * 1000,
-            2
+            2,
         ),
         "score": score,
         "action": action,
@@ -629,7 +745,7 @@ async def handle(request):
 async def setup(app):
     config.LOG_DIR.mkdir(
         parents=True,
-        exist_ok=True
+        exist_ok=True,
     )
 
     log_path = config.LOG_DIR / (
@@ -646,13 +762,13 @@ async def setup(app):
 
     app["log"] = csv.DictWriter(
         log_file,
-        LOG_FIELDS
+        LOG_FIELDS,
     )
 
     app["log"].writeheader()
 
     app["client"] = aiohttp.ClientSession(
-        auto_decompress=False
+        auto_decompress=False,
     )
 
     print(
@@ -662,10 +778,14 @@ async def setup(app):
 
     if config.CAPTCHA:
         if not config.TURNSTILE_SITE_KEY:
-            print("WARNING: Turnstile site key is not configured")
+            print(
+                "WARNING: Turnstile site key is not configured"
+            )
 
         if not config.TURNSTILE_SECRET_KEY:
-            print("WARNING: Turnstile secret key is not configured")
+            print(
+                "WARNING: Turnstile secret key is not configured"
+            )
 
     yield
 
@@ -675,7 +795,7 @@ async def setup(app):
 
 def main():
     app = web.Application(
-        client_max_size=10 * 1024 * 1024
+        client_max_size=10 * 1024 * 1024,
     )
 
     app.cleanup_ctx.append(setup)
@@ -683,7 +803,7 @@ def main():
     app.router.add_route(
         "*",
         "/{tail:.*}",
-        handle
+        handle,
     )
 
     web.run_app(
