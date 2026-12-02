@@ -131,6 +131,13 @@ INJECTED_HTML = r"""
             );
 
             if (oldContainer) {
+                if (window.turnstile && widgetId !== null) {
+                    try {
+                        window.turnstile.remove(widgetId);
+                    } catch (error) {
+                        console.warn("Could not remove Turnstile widget:", error);
+                    }
+                }
                 oldContainer.remove();
             }
 
@@ -205,7 +212,27 @@ INJECTED_HTML = r"""
         ensureWidget();
     });
 
+    window.__ensureCheckoutTurnstile = ensureWidget;
+
+    // Detect normal browser route changes.
     window.addEventListener("hashchange", ensureWidget);
+    window.addEventListener("popstate", ensureWidget);
+
+    // Angular may change routes through the History API,
+    // which does not necessarily trigger hashchange.
+    var originalPushState = history.pushState;
+    history.pushState = function () {
+        var result = originalPushState.apply(this, arguments);
+        setTimeout(ensureWidget, 0);
+        return result;
+    };
+
+var originalReplaceState = history.replaceState;
+history.replaceState = function () {
+    var result = originalReplaceState.apply(this, arguments);
+    setTimeout(ensureWidget, 0);
+    return result;
+};
 
     function startObserver() {
         if (!document.body) {
