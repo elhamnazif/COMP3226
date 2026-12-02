@@ -20,7 +20,7 @@ from getpass import getpass
 from testbed import add_base_url_argument, register_account, result_file
 
 # CONFIGURATION
-TARGET_BASE = "http://127.0.0.1:3000"
+TARGET_BASE = "http://127.0.0.1:8080"
 
 # Previously inspected products:
 # 20: stock 5, per-user limit 5
