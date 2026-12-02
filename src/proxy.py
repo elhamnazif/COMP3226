@@ -32,6 +32,7 @@ SKIP_HEADERS = {
 LOG_FIELDS = [
     "time", "session", "method", "path",
     "status", "ms", "score", "action",
+    "captcha_header_present", "captcha_verified",
 ]
 
 
@@ -43,7 +44,6 @@ def copy_headers(headers):
     )
 
 
-# Inject Turnstile only into the Juice Shop Order Summary page.
 INJECTED_HTML = r"""
 <script>
 (function () {
@@ -57,26 +57,29 @@ INJECTED_HTML = r"""
     var pendingXHR = null;
     var pendingBody = null;
 
-    function showMessage(message) {
-        var messageBox = document.getElementById("turnstile-message");
+    var originalOpen = XMLHttpRequest.prototype.open;
+    var originalSend = XMLHttpRequest.prototype.send;
 
-        if (messageBox) {
-            messageBox.textContent = message;
-            messageBox.style.display = "block";
+    function showMessage(message) {
+        var box = document.getElementById("turnstile-message");
+
+        if (box) {
+            box.textContent = message;
+            box.style.display = "block";
         }
     }
 
     function hideMessage() {
-        var messageBox = document.getElementById("turnstile-message");
+        var box = document.getElementById("turnstile-message");
 
-        if (messageBox) {
-            messageBox.textContent = "";
-            messageBox.style.display = "none";
+        if (box) {
+            box.textContent = "";
+            box.style.display = "none";
         }
     }
 
     function sendPendingRequest(token) {
-        if (!pendingXHR) return;
+        if (!pendingXHR || !token) return;
 
         var xhr = pendingXHR;
         var body = pendingBody;
@@ -87,10 +90,16 @@ INJECTED_HTML = r"""
 
         try {
             xhr.setRequestHeader("X-Turnstile-Token", token);
+
+            console.log("Turnstile: sending queued checkout", {
+                tokenPresent: true,
+                tokenLength: token.length
+            });
+
             originalSend.call(xhr, body);
         } catch (error) {
             showMessage("Unable to submit checkout. Please try again.");
-            console.error("Turnstile checkout error:", error);
+            console.error("Checkout submission error:", error);
         }
     }
 
@@ -100,6 +109,12 @@ INJECTED_HTML = r"""
 
     window.__checkoutTurnstileSuccess = function (token) {
         currentToken = token;
+
+        console.log("Turnstile verification callback:", {
+            tokenReceived: typeof token === "string" && token.length > 0,
+            tokenLength: typeof token === "string" ? token.length : 0
+        });
+
         hideMessage();
 
         if (pendingXHR) {
@@ -123,7 +138,6 @@ INJECTED_HTML = r"""
         );
     };
 
-
     function ensureWidget() {
         var isOrderSummary =
             window.location.hash.startsWith("#/order-summary");
@@ -132,17 +146,13 @@ INJECTED_HTML = r"""
             "turnstile-checkout-container"
         );
 
-        // Remove Turnstile from every page except Order Summary.
         if (!isOrderSummary) {
             if (oldContainer) {
                 if (window.turnstile && widgetId !== null) {
                     try {
                         window.turnstile.remove(widgetId);
                     } catch (error) {
-                        console.warn(
-                            "Could not remove Turnstile widget:",
-                            error
-                        );
+                        console.warn("Turnstile removal warning:", error);
                     }
                 }
 
@@ -158,22 +168,25 @@ INJECTED_HTML = r"""
             return;
         }
 
-        // Only continue on the Order Summary page.
         var button = document.querySelector("#checkoutButton");
 
         if (!button || !siteKey || !window.turnstile) {
             return;
         }
 
-        // Reset references if Angular has replaced the page element.
-        if (widgetContainer && !document.contains(widgetContainer)) {
+        if (
+            widgetContainer &&
+            !document.contains(widgetContainer)
+        ) {
             widgetContainer = null;
             widgetId = null;
             currentToken = null;
         }
 
-        // Keep an existing widget directly above the checkout button.
-        if (widgetContainer && document.contains(widgetContainer)) {
+        if (
+            widgetContainer &&
+            document.contains(widgetContainer)
+        ) {
             if (widgetContainer.nextSibling !== button) {
                 button.parentNode.insertBefore(
                     widgetContainer,
@@ -184,7 +197,6 @@ INJECTED_HTML = r"""
             return;
         }
 
-        // Create the CAPTCHA container.
         var container = document.createElement("div");
         container.id = "turnstile-checkout-container";
         container.style.margin = "16px 0";
@@ -213,7 +225,6 @@ INJECTED_HTML = r"""
         container.appendChild(message);
 
         button.parentNode.insertBefore(container, button);
-
         widgetContainer = container;
 
         try {
@@ -226,30 +237,20 @@ INJECTED_HTML = r"""
             });
         } catch (error) {
             showMessage("Unable to display security verification.");
-
-            console.error(
-                "Turnstile render error:",
-                error
-            );
+            console.error("Turnstile render error:", error);
         }
     }
 
-
-    // Expose the function for debugging.
     window.__ensureCheckoutTurnstile = ensureWidget;
 
-    // Detect route changes.
     window.addEventListener("hashchange", ensureWidget);
     window.addEventListener("popstate", ensureWidget);
 
-    // Detect History API route changes.
     var originalPushState = history.pushState;
 
     history.pushState = function () {
         var result = originalPushState.apply(this, arguments);
-
         setTimeout(ensureWidget, 0);
-
         return result;
     };
 
@@ -257,14 +258,10 @@ INJECTED_HTML = r"""
 
     history.replaceState = function () {
         var result = originalReplaceState.apply(this, arguments);
-
         setTimeout(ensureWidget, 0);
-
         return result;
     };
 
-
-    // Detect Angular page updates.
     var observer = new MutationObserver(function () {
         ensureWidget();
     });
@@ -282,11 +279,6 @@ INJECTED_HTML = r"""
 
         ensureWidget();
     }
-
-
-    // Intercept checkout requests to attach a fresh CAPTCHA token.
-    var originalOpen = XMLHttpRequest.prototype.open;
-    var originalSend = XMLHttpRequest.prototype.send;
 
     XMLHttpRequest.prototype.open = function (method, url) {
         this.__checkoutMethod = String(method || "").toUpperCase();
@@ -308,47 +300,64 @@ INJECTED_HTML = r"""
             return originalSend.apply(xhr, arguments);
         }
 
+        console.log("Turnstile: checkout request intercepted.");
+
         xhr.addEventListener("load", function () {
+            console.log("Checkout response:", xhr.status);
+
             if (xhr.status === 403) {
                 currentToken = null;
 
                 showMessage(
-                    "Checkout was rejected. Please verify again or review your order."
+                    "Checkout was rejected. Please complete verification again."
                 );
 
                 if (window.turnstile && widgetId !== null) {
                     try {
                         window.turnstile.reset(widgetId);
                     } catch (error) {
-                        console.warn(
-                            "Could not reset Turnstile:",
-                            error
-                        );
+                        console.warn("Turnstile reset warning:", error);
                     }
                 }
             }
         });
 
-        // Use an existing fresh token.
-        if (currentToken) {
-            var token = currentToken;
-            currentToken = null;
+        var token = currentToken;
 
-            xhr.setRequestHeader("X-Turnstile-Token", token);
-
-            return originalSend.call(xhr, body);
+        if (!token && window.turnstile && widgetId !== null) {
+            try {
+                token = window.turnstile.getResponse(widgetId);
+            } catch (error) {
+                console.warn("Token retrieval warning:", error);
+            }
         }
 
-        // Prevent duplicate pending checkout requests.
+        if (token) {
+            currentToken = null;
+
+            try {
+                xhr.setRequestHeader("X-Turnstile-Token", token);
+
+                console.log("Turnstile: checkout header attached.", {
+                    tokenPresent: true,
+                    tokenLength: token.length
+                });
+
+                return originalSend.call(xhr, body);
+            } catch (error) {
+                showMessage("Unable to attach security verification.");
+                console.error("Token header error:", error);
+                return;
+            }
+        }
+
         if (pendingXHR) {
             showMessage(
                 "A checkout verification is already in progress."
             );
-
             return;
         }
 
-        // Wait for successful CAPTCHA verification.
         pendingXHR = xhr;
         pendingBody = body;
 
@@ -356,30 +365,14 @@ INJECTED_HTML = r"""
             "Please complete the security check above to continue."
         );
 
-        if (window.turnstile && widgetId !== null) {
-            try {
-                window.turnstile.reset(widgetId);
-            } catch (error) {
-                console.warn(
-                    "Could not reset Turnstile:",
-                    error
-                );
-            }
-        }
-
         return;
     };
 
-
     if (document.readyState === "loading") {
-        document.addEventListener(
-            "DOMContentLoaded",
-            startObserver
-        );
+        document.addEventListener("DOMContentLoaded", startObserver);
     } else {
         startObserver();
     }
-
 })();
 </script>
 """
@@ -388,8 +381,6 @@ INJECTED_HTML = r"""
 async def forward(request, body):
     try:
         headers = copy_headers(request.headers)
-
-        # Ask Juice Shop for uncompressed HTML.
         headers["Accept-Encoding"] = "identity"
 
         async with request.app["client"].request(
@@ -451,10 +442,7 @@ async def forward(request, body):
             )
 
     except aiohttp.ClientError as error:
-        print(
-            "Upstream connection error:",
-            type(error).__name__
-        )
+        print("Upstream connection error:", type(error).__name__)
 
         return web.json_response(
             {"error": "Juice Shop is unreachable"},
@@ -513,7 +501,11 @@ async def handle(request):
     body = await request.read()
     action = "forwarded"
 
-    # Block high-risk API write operations.
+    captcha_header_present = bool(
+        request.headers.get("X-Turnstile-Token", "")
+    )
+    captcha_verified = ""
+
     if (
         config.BLOCK
         and score >= config.BLOCK_AT
@@ -526,11 +518,22 @@ async def handle(request):
 
         action = "blocked"
 
-    # Every checkout requires a fresh Turnstile token.
     elif config.CAPTCHA and checkout_guard.is_checkout(request):
         token = request.headers.get("X-Turnstile-Token", "")
 
-        if not await captcha.verify_turnstile(token):
+        print(
+            "Checkout CAPTCHA received:",
+            "token present" if token else "token missing"
+        )
+
+        captcha_verified = await captcha.verify_turnstile(token)
+
+        print(
+            "Checkout CAPTCHA verification:",
+            "passed" if captcha_verified else "failed"
+        )
+
+        if not captcha_verified:
             resp = web.json_response(
                 {"error": "Invalid or missing CAPTCHA token"},
                 status=403,
@@ -598,10 +601,27 @@ async def handle(request):
         ),
         "score": score,
         "action": action,
+        "captcha_header_present": captcha_header_present,
+        "captcha_verified": captcha_verified,
     }
 
     request.app["log"].writerow(event)
     scoring.on_request(event)
+
+    print(
+        "Request result:",
+        request.method,
+        request.path,
+        resp.status,
+        "score=",
+        score,
+        "action=",
+        action,
+        "captcha_header=",
+        captcha_header_present,
+        "captcha_verified=",
+        captcha_verified,
+    )
 
     return resp
 
