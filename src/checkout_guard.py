@@ -1,4 +1,3 @@
-
 """Protect checkout against duplicate requests and stock races."""
 
 import asyncio
