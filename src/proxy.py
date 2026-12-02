@@ -56,7 +56,6 @@ INJECTED_HTML = r"""
     var currentToken = null;
     var pendingCheckout = null;
 
-    // Track XHR metadata without relying on custom properties on XHR objects.
     var xhrRequests = new WeakMap();
 
     var originalOpen = XMLHttpRequest.prototype.open;
@@ -88,11 +87,8 @@ INJECTED_HTML = r"""
         try {
             var parsed = new URL(url, window.location.href);
 
-            return (
-                parsed.pathname.indexOf("/rest/basket/") !== -1 &&
-                /\/rest\/basket\/[^/]+\/checkout\/?$/i.test(
-                    parsed.pathname
-                )
+            return /^\/rest\/basket\/[^/]+\/checkout\/?$/i.test(
+                parsed.pathname
             );
         } catch (error) {
             return /\/rest\/basket\/[^/]+\/checkout(?:[?#]|$)/i.test(
@@ -117,7 +113,10 @@ INJECTED_HTML = r"""
                     token = window.turnstile.getResponse();
                 }
             } catch (error) {
-                console.warn("Turnstile token retrieval failed:", error);
+                console.warn(
+                    "Turnstile token retrieval failed:",
+                    error
+                );
             }
         }
 
@@ -141,14 +140,21 @@ INJECTED_HTML = r"""
                 token
             );
 
-            console.log("Turnstile: token attached to queued checkout.", {
-                tokenPresent: true,
-                tokenLength: token.length
-            });
+            console.log(
+                "Turnstile: token attached to queued checkout.",
+                {
+                    tokenPresent: true,
+                    tokenLength: token.length
+                }
+            );
 
             originalSend.call(pending.xhr, pending.body);
         } catch (error) {
-            console.error("Queued checkout submission failed:", error);
+            console.error(
+                "Queued checkout submission failed:",
+                error
+            );
+
             showMessage(
                 "Unable to submit checkout. Please try again."
             );
@@ -162,7 +168,11 @@ INJECTED_HTML = r"""
     window.__checkoutTurnstileSuccess = function (token) {
         if (typeof token !== "string" || token.length === 0) {
             currentToken = null;
-            showMessage("Verification failed. Please try again.");
+
+            showMessage(
+                "Verification failed. Please try again."
+            );
+
             return;
         }
 
@@ -221,6 +231,7 @@ INJECTED_HTML = r"""
             widgetId = null;
             currentToken = null;
             pendingCheckout = null;
+
             return;
         }
 
@@ -298,7 +309,11 @@ INJECTED_HTML = r"""
             showMessage(
                 "Unable to display security verification."
             );
-            console.error("Turnstile render error:", error);
+
+            console.error(
+                "Turnstile render error:",
+                error
+            );
         }
     }
 
@@ -341,7 +356,7 @@ INJECTED_HTML = r"""
         ensureWidget();
     }
 
-    // Record each XHR's method and URL when the application opens it.
+    // XHR interception retained for applications using XMLHttpRequest.
     XMLHttpRequest.prototype.open = function (method, url) {
         xhrRequests.set(this, {
             method: String(method || "").toUpperCase(),
@@ -351,7 +366,6 @@ INJECTED_HTML = r"""
         return originalOpen.apply(this, arguments);
     };
 
-    // Attach the Turnstile token before the browser sends checkout.
     XMLHttpRequest.prototype.send = function (body) {
         var xhr = this;
         var request = xhrRequests.get(xhr);
@@ -366,32 +380,9 @@ INJECTED_HTML = r"""
             return originalSend.apply(xhr, arguments);
         }
 
-        console.log("Turnstile: checkout request detected.", {
+        console.log("Turnstile: XHR checkout detected.", {
             method: request.method,
             url: request.url
-        });
-
-        xhr.addEventListener("load", function () {
-            console.log("Checkout response status:", xhr.status);
-
-            if (xhr.status === 403) {
-                currentToken = null;
-
-                showMessage(
-                    "Checkout was rejected. Please complete verification again."
-                );
-
-                if (window.turnstile && widgetId !== null) {
-                    try {
-                        window.turnstile.reset(widgetId);
-                    } catch (error) {
-                        console.warn(
-                            "Turnstile reset warning:",
-                            error
-                        );
-                    }
-                }
-            }
         });
 
         var token = getTurnstileToken();
@@ -399,34 +390,24 @@ INJECTED_HTML = r"""
         if (token) {
             currentToken = null;
 
-            try {
-                xhr.setRequestHeader(
-                    "X-Turnstile-Token",
-                    token
-                );
+            xhr.setRequestHeader(
+                "X-Turnstile-Token",
+                token
+            );
 
-                console.log(
-                    "Turnstile: checkout header attached.",
-                    {
-                        tokenPresent: true,
-                        tokenLength: token.length
-                    }
-                );
+            console.log(
+                "Turnstile: XHR checkout header attached.",
+                { tokenLength: token.length }
+            );
 
-                return originalSend.call(xhr, body);
-            } catch (error) {
-                showMessage(
-                    "Unable to attach security verification."
-                );
-                console.error("Token header error:", error);
-                return;
-            }
+            return originalSend.call(xhr, body);
         }
 
         if (pendingCheckout) {
             showMessage(
                 "A checkout verification is already in progress."
             );
+
             return;
         }
 
@@ -439,12 +420,135 @@ INJECTED_HTML = r"""
             "Please complete the security check above to continue."
         );
 
-        console.log(
-            "Turnstile: checkout paused until verification completes."
-        );
-
         return;
     };
+
+    // IMPORTANT:
+    // Juice Shop uses fetch() for its final checkout request.
+    // Attach the token to that request before it reaches the proxy.
+    (function installFetchInterceptor() {
+        if (window.__checkoutFetchInterceptorInstalled) {
+            return;
+        }
+
+        window.__checkoutFetchInterceptorInstalled = true;
+
+        var originalFetch = window.fetch;
+
+        window.fetch = function (input, init) {
+            var requestUrl;
+            var requestMethod;
+
+            try {
+                requestUrl = input instanceof Request
+                    ? input.url
+                    : String(input);
+
+                requestMethod = (
+                    init && init.method
+                        ? init.method
+                        : (
+                            input instanceof Request
+                                ? input.method
+                                : "GET"
+                        )
+                ).toUpperCase();
+            } catch (error) {
+                return originalFetch.apply(this, arguments);
+            }
+
+            if (
+                requestMethod !== "POST" ||
+                !isCheckoutUrl(requestUrl)
+            ) {
+                return originalFetch.apply(this, arguments);
+            }
+
+            console.log(
+                "Turnstile: fetch checkout request detected.",
+                {
+                    method: requestMethod,
+                    url: requestUrl
+                }
+            );
+
+            var token = getTurnstileToken();
+
+            if (!token) {
+                showMessage(
+                    "Please complete the security check before checkout."
+                );
+
+                console.error(
+                    "Checkout stopped: Turnstile token is missing."
+                );
+
+                return Promise.reject(
+                    new Error("Turnstile verification required.")
+                );
+            }
+
+            try {
+                // Preserve headers already present on a Request object.
+                var headers = new Headers(
+                    input instanceof Request
+                        ? input.headers
+                        : undefined
+                );
+
+                // Preserve headers supplied in fetch options.
+                if (init && init.headers) {
+                    new Headers(init.headers).forEach(
+                        function (value, key) {
+                            headers.set(key, value);
+                        }
+                    );
+                }
+
+                // Add the token for the proxy to verify.
+                headers.set(
+                    "X-Turnstile-Token",
+                    token
+                );
+
+                var updatedInit = Object.assign(
+                    {},
+                    init || {},
+                    {
+                        headers: headers
+                    }
+                );
+
+                console.log(
+                    "Turnstile: fetch checkout header attached.",
+                    {
+                        tokenPresent: true,
+                        tokenLength: token.length
+                    }
+                );
+
+                currentToken = null;
+
+                return originalFetch.call(
+                    this,
+                    input,
+                    updatedInit
+                );
+
+            } catch (error) {
+                console.error(
+                    "Unable to attach Turnstile fetch header:",
+                    error
+                );
+
+                showMessage(
+                    "Unable to attach security verification."
+                );
+
+                return Promise.reject(error);
+            }
+        };
+    })();
 
     if (document.readyState === "loading") {
         document.addEventListener(
@@ -473,6 +577,7 @@ async def forward(request, body):
         ) as upstream_response:
 
             response_body = await upstream_response.read()
+
             response_headers = copy_headers(
                 upstream_response.headers
             )
@@ -600,10 +705,10 @@ async def handle(request):
     captcha_header_present = bool(
         request.headers.get("X-Turnstile-Token", "")
     )
+
     captcha_verified = ""
 
-    # CAPTCHA checkout verification must run before bot-score blocking
-    # so a checkout can be verified even when its score is high.
+    # Verify checkout CAPTCHA before bot-score blocking.
     if (
         config.CAPTCHA
         and checkout_guard.is_checkout(request)
@@ -639,7 +744,9 @@ async def handle(request):
             and is_protected_write(request)
         ):
             resp = web.json_response(
-                {"error": "Request blocked due to suspicious activity"},
+                {
+                    "error": "Request blocked due to suspicious activity"
+                },
                 status=403,
             )
 
@@ -675,7 +782,9 @@ async def handle(request):
         and is_protected_write(request)
     ):
         resp = web.json_response(
-            {"error": "Request blocked due to suspicious activity"},
+            {
+                "error": "Request blocked due to suspicious activity"
+            },
             status=403,
         )
 
