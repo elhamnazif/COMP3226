@@ -124,16 +124,24 @@ INJECTED_HTML = r"""
 
         var button = document.querySelector("#checkoutButton");
 
-        // Only show CAPTCHA on the final Order Summary page.
-        if (!isOrderSummary || !button || !siteKey || !window.turnstile) {
-            if (widgetContainer && document.contains(widgetContainer)) {
-                widgetContainer.remove();
-                widgetContainer = null;
-                widgetId = null;
-                currentToken = null;
+        // Remove any CAPTCHA from pages other than Order Summary.
+        if (!isOrderSummary) {
+            var oldContainer = document.getElementById(
+                "turnstile-checkout-container"
+            );
+
+            if (oldContainer) {
+                oldContainer.remove();
             }
+
+            widgetContainer = null;
+            widgetId = null;
+            currentToken = null;
             return;
-        }
+        }    
+
+       // Wait until the final checkout button exists.
+        if (!button || !siteKey || !window.turnstile) return;
 
         if (widgetContainer && !document.contains(widgetContainer)) {
             widgetContainer = null;
@@ -141,7 +149,6 @@ INJECTED_HTML = r"""
             currentToken = null;
         }
 
-        // Keep the widget immediately above the checkout button.
         if (widgetContainer && document.contains(widgetContainer)) {
             if (widgetContainer.nextSibling !== button) {
                 button.parentNode.insertBefore(widgetContainer, button);
