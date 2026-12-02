@@ -15,7 +15,7 @@ from testbed import add_base_url_argument, register_account, result_file
 # 1. CONFIGURATION
 # ==========================================
 
-BASE_URL = "http://127.0.0.1:3000"
+BASE_URL = "http://127.0.0.1:8080"
 
 PRODUCTS = [
     {"ProductId": 20, "quantity": 1},
