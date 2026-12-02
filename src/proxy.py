@@ -117,10 +117,23 @@ INJECTED_HTML = r"""
         showMessage("Security verification could not load. Please try again.");
     };
 
+
     function ensureWidget() {
+        var isOrderSummary =
+            window.location.hash.startsWith("#/order-summary");
+
         var button = document.querySelector("#checkoutButton");
 
-        if (!button || !siteKey || !window.turnstile) return;
+        // Only show CAPTCHA on the final Order Summary page.
+        if (!isOrderSummary || !button || !siteKey || !window.turnstile) {
+            if (widgetContainer && document.contains(widgetContainer)) {
+                widgetContainer.remove();
+                widgetContainer = null;
+                widgetId = null;
+                currentToken = null;
+            }
+            return;
+        }
 
         if (widgetContainer && !document.contains(widgetContainer)) {
             widgetContainer = null;
@@ -128,7 +141,11 @@ INJECTED_HTML = r"""
             currentToken = null;
         }
 
+        // Keep the widget immediately above the checkout button.
         if (widgetContainer && document.contains(widgetContainer)) {
+            if (widgetContainer.nextSibling !== button) {
+                button.parentNode.insertBefore(widgetContainer, button);
+            }
             return;
         }
 
@@ -160,7 +177,6 @@ INJECTED_HTML = r"""
         container.appendChild(message);
 
         button.parentNode.insertBefore(container, button);
-
         widgetContainer = container;
 
         try {
@@ -176,6 +192,7 @@ INJECTED_HTML = r"""
             console.error("Turnstile render error:", error);
         }
     }
+
 
     var observer = new MutationObserver(function () {
         ensureWidget();
