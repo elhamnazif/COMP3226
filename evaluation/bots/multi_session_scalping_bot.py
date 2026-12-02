@@ -25,7 +25,7 @@ from getpass import getpass
 from testbed import add_base_url_argument, register_account, result_file
 
 # CONFIGURATION
-TARGET_BASE = "http://127.0.0.1:3000"
+TARGET_BASE = "http://127.0.0.1:8080"
 
 PRODUCT_ID = 42
 EXPECTED_INITIAL_STOCK = 1
