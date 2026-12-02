@@ -45,15 +45,12 @@ async def show(request):
 
 
 async def verify_turnstile(token: str) -> bool:
-    """Calls Cloudflare API to verify the token asynchronously."""
     if not token:
         return False
-        
     data = {
-        "secret": TURNSTILE_SECRET_KEY,
+        "secret": config.TURNSTILE_SECRET_KEY,
         "response": token
     }
-    
     async with aiohttp.ClientSession() as session:
         try:
             async with session.post("https://challenges.cloudflare.com/turnstile/v0/siteverify", data=data) as resp:
