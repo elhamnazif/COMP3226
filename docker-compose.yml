@@ -25,6 +25,10 @@ services:
       CAPTCHA: ${CAPTCHA:-1}
       BLOCK: ${BLOCK:-1}
       CHECKOUT_GUARD: ${CHECKOUT_GUARD:-1}
+      # --- ADD THESE TWO LINES BELOW ---
+      TURNSTILE_SITE_KEY: ${0x4AAAAAAGT47T4WytZhNgGO}
+      TURNSTILE_SECRET_KEY: ${0x4AAAAAAGT47X2EMU9yNngFUocLzYT6pus}
+      # ---------------------------------
     volumes:
       - ./results/raw/proxy:/logs
     depends_on:
