@@ -198,6 +198,8 @@ INJECTED_HTML = r"""
         ensureWidget();
     });
 
+    window.addEventListener("hashchange", ensureWidget);
+
     function startObserver() {
         if (!document.body) {
             setTimeout(startObserver, 50);
