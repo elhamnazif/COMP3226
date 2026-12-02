@@ -1,5 +1,7 @@
+
 import asyncio
 import csv
+import html
 import time
 from datetime import datetime, timezone
 
@@ -14,101 +16,365 @@ import scoring
 from limiter import limiter
 from session import session_id
 
-SKIP_HEADERS = {"connection", "keep-alive", "proxy-connection", "te", "trailer",
-                "transfer-encoding", "upgrade", "host", "content-length"}
 
-LOG_FIELDS = ["time", "session", "method", "path", "status", "ms", "score", "action"]
+SKIP_HEADERS = {
+    "connection",
+    "keep-alive",
+    "proxy-connection",
+    "te",
+    "trailer",
+    "transfer-encoding",
+    "upgrade",
+    "host",
+    "content-length",
+    "x-turnstile-token",
+}
+
+LOG_FIELDS = [
+    "time", "session", "method", "path",
+    "status", "ms", "score", "action",
+]
+
 
 def copy_headers(headers):
-    return CIMultiDict((k, v) for k, v in headers.items() if k.lower() not in SKIP_HEADERS)
+    return CIMultiDict(
+        (key, value)
+        for key, value in headers.items()
+        if key.lower() not in SKIP_HEADERS
+    )
 
-INJECTED_HTML = """
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-<div id="turnstile-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999; justify-content:center; align-items:center;">
-    <div style="background:white; padding:20px; border-radius:8px; text-align:center;">
-        <h3>Security Check</h3>
-        <div class="cf-turnstile" data-sitekey="{SITE_KEY}" data-callback="onTurnstileSuccess"></div>
-    </div>
-</div>
+
+# This script inserts Turnstile into the Juice Shop Order Summary.
+# It does not display a separate CAPTCHA page or popup.
+INJECTED_HTML = r"""
 <script>
-(function() {{
-    var originalSend = XMLHttpRequest.prototype.send;
+(function () {
+    if (window.__checkoutTurnstileInstalled) return;
+    window.__checkoutTurnstileInstalled = true;
+
+    var siteKey = "__SITE_KEY__";
+    var widgetId = null;
+    var widgetContainer = null;
+    var currentToken = null;
     var pendingXHR = null;
-    var pendingArgs = null;
+    var pendingBody = null;
 
-    window.onTurnstileSuccess = function(token) {{
-        if (pendingXHR && pendingArgs) {{
-            pendingXHR.setRequestHeader('X-Turnstile-Token', token);
-            originalSend.apply(pendingXHR, pendingArgs);
-            pendingXHR = null;
-            pendingArgs = null;
-            document.getElementById('turnstile-modal').style.display = 'none';
-        }}
-    }};
+    function showMessage(message) {
+        var messageBox = document.getElementById("turnstile-message");
+        if (messageBox) {
+            messageBox.textContent = message;
+            messageBox.style.display = "block";
+        }
+    }
 
-    XMLHttpRequest.prototype.send = function(body) {{
-        var xhr = this;
-        if (xhr.__url && xhr.__url.includes('/rest/basket/') && xhr.__url.includes('/checkout')) {{
-            pendingXHR = xhr;
-            pendingArgs = arguments;
-            document.getElementById('turnstile-modal').style.display = 'flex';
-            if (window.turnstile) {{
-                window.turnstile.reset();
-            }}
+    function hideMessage() {
+        var messageBox = document.getElementById("turnstile-message");
+        if (messageBox) {
+            messageBox.textContent = "";
+            messageBox.style.display = "none";
+        }
+    }
+
+    function sendPendingRequest(token) {
+        if (!pendingXHR) return;
+
+        var xhr = pendingXHR;
+        var body = pendingBody;
+
+        pendingXHR = null;
+        pendingBody = null;
+        currentToken = null;
+
+        try {
+            xhr.setRequestHeader("X-Turnstile-Token", token);
+            originalSend.call(xhr, body);
+        } catch (error) {
+            showMessage("Unable to submit checkout. Please try again.");
+            console.error("Turnstile checkout error:", error);
+        }
+    }
+
+    window.__checkoutTurnstileReady = function () {
+        ensureWidget();
+    };
+
+    window.__checkoutTurnstileSuccess = function (token) {
+        currentToken = token;
+        hideMessage();
+
+        if (pendingXHR) {
+            sendPendingRequest(token);
+        }
+    };
+
+    window.__checkoutTurnstileExpired = function () {
+        currentToken = null;
+        showMessage("Verification expired. Please complete the security check again.");
+    };
+
+    window.__checkoutTurnstileError = function () {
+        currentToken = null;
+        showMessage("Security verification could not load. Please try again.");
+    };
+
+    function ensureWidget() {
+        var button = document.querySelector("#checkoutButton");
+
+        if (!button || !siteKey || !window.turnstile) return;
+
+        if (widgetContainer && !document.contains(widgetContainer)) {
+            widgetContainer = null;
+            widgetId = null;
+            currentToken = null;
+        }
+
+        if (widgetContainer && document.contains(widgetContainer)) {
             return;
-        }}
-        originalSend.apply(xhr, arguments);
-    }};
+        }
+
+        var container = document.createElement("div");
+        container.id = "turnstile-checkout-container";
+        container.style.margin = "16px 0";
+        container.style.padding = "12px";
+        container.style.border = "1px solid #dddddd";
+        container.style.borderRadius = "6px";
+        container.style.background = "#ffffff";
+
+        var heading = document.createElement("div");
+        heading.textContent = "Security verification";
+        heading.style.fontWeight = "600";
+        heading.style.marginBottom = "8px";
+
+        var widget = document.createElement("div");
+        widget.id = "turnstile-widget";
+
+        var message = document.createElement("div");
+        message.id = "turnstile-message";
+        message.style.display = "none";
+        message.style.color = "#b00020";
+        message.style.fontSize = "13px";
+        message.style.marginTop = "8px";
+
+        container.appendChild(heading);
+        container.appendChild(widget);
+        container.appendChild(message);
+
+        button.parentNode.insertBefore(container, button);
+
+        widgetContainer = container;
+
+        try {
+            widgetId = window.turnstile.render(widget, {
+                sitekey: siteKey,
+                callback: window.__checkoutTurnstileSuccess,
+                "expired-callback": window.__checkoutTurnstileExpired,
+                "error-callback": window.__checkoutTurnstileError,
+                theme: "light"
+            });
+        } catch (error) {
+            showMessage("Unable to display security verification.");
+            console.error("Turnstile render error:", error);
+        }
+    }
+
+    var observer = new MutationObserver(function () {
+        ensureWidget();
+    });
+
+    function startObserver() {
+        if (!document.body) {
+            setTimeout(startObserver, 50);
+            return;
+        }
+
+        observer.observe(document.body, {
+            childList: true,
+            subtree: true
+        });
+
+        ensureWidget();
+    }
 
     var originalOpen = XMLHttpRequest.prototype.open;
-    XMLHttpRequest.prototype.open = function(method, url) {{
-        this.__url = url;
+    var originalSend = XMLHttpRequest.prototype.send;
+
+    XMLHttpRequest.prototype.open = function (method, url) {
+        this.__checkoutMethod = String(method || "").toUpperCase();
+        this.__checkoutUrl = String(url || "");
         return originalOpen.apply(this, arguments);
-    }};
-}})();
+    };
+
+    XMLHttpRequest.prototype.send = function (body) {
+        var xhr = this;
+        var isCheckout =
+            xhr.__checkoutMethod === "POST" &&
+            /\/rest\/basket\/[^/]+\/checkout(?:[?#]|$)/i.test(
+                xhr.__checkoutUrl
+            );
+
+        if (!isCheckout) {
+            return originalSend.apply(xhr, arguments);
+        }
+
+        xhr.addEventListener("load", function () {
+            if (xhr.status === 403) {
+                currentToken = null;
+                showMessage(
+                    "Checkout was rejected. Please verify again or review your order."
+                );
+
+                if (window.turnstile && widgetId !== null) {
+                    try {
+                        window.turnstile.reset(widgetId);
+                    } catch (error) {
+                        console.warn("Could not reset Turnstile:", error);
+                    }
+                }
+            }
+        });
+
+        if (currentToken) {
+            var token = currentToken;
+            currentToken = null;
+
+            xhr.setRequestHeader("X-Turnstile-Token", token);
+            return originalSend.call(xhr, body);
+        }
+
+        if (pendingXHR) {
+            showMessage("A checkout verification is already in progress.");
+            return;
+        }
+
+        pendingXHR = xhr;
+        pendingBody = body;
+
+        showMessage("Please complete the security check above to continue.");
+
+        if (window.turnstile && widgetId !== null) {
+            try {
+                window.turnstile.reset(widgetId);
+            } catch (error) {
+                console.warn("Could not reset Turnstile:", error);
+            }
+        }
+
+        return;
+    };
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", startObserver);
+    } else {
+        startObserver();
+    }
+})();
 </script>
 """
 
+
 async def forward(request, body):
     try:
-        async with request.app["client"].request(
-            request.method, config.UPSTREAM + request.path_qs,
-            headers=copy_headers(request.headers), data=body or None, allow_redirects=False,
-        ) as resp:
-            resp_body = await resp.read()
-            headers = copy_headers(resp.headers)
-            
-            if "text/html" in headers.get("Content-Type", "") and request.method == "GET":
-                try:
-                    html_text = resp_body.decode('utf-8')
-                    script_to_inject = INJECTED_HTML.replace("{SITE_KEY}", config.TURNSTILE_SITE_KEY)
-                    if "</body>" in html_text:
-                        html_text = html_text.replace("</body>", script_to_inject + "</body>")
-                        resp_body = html_text.encode('utf-8')
-                except Exception as e:
-                    print(f"Injection failed: {e}")
+        headers = copy_headers(request.headers)
 
-            return web.Response(status=resp.status, body=resp_body, headers=headers)
-    except aiohttp.ClientError:
-        return web.json_response({"error": "Juice Shop is unreachable"}, status=502)
+        # Ask Juice Shop for uncompressed HTML so safe page injection is possible.
+        headers["Accept-Encoding"] = "identity"
+
+        async with request.app["client"].request(
+            request.method,
+            config.UPSTREAM + request.path_qs,
+            headers=headers,
+            data=body or None,
+            allow_redirects=False,
+        ) as upstream_response:
+
+            response_body = await upstream_response.read()
+            response_headers = copy_headers(upstream_response.headers)
+
+            content_type = response_headers.get("Content-Type", "")
+
+            if (
+                request.method == "GET"
+                and "text/html" in content_type.lower()
+                and config.CAPTCHA
+                and config.TURNSTILE_SITE_KEY
+            ):
+                try:
+                    page = response_body.decode("utf-8")
+
+                    script = (
+                        '<script src="https://challenges.cloudflare.com/'
+                        'turnstile/v0/api.js?render=explicit&onload='
+                        '__checkoutTurnstileReady" async defer></script>'
+                        + INJECTED_HTML.replace(
+                            "__SITE_KEY__",
+                            html.escape(config.TURNSTILE_SITE_KEY, quote=True),
+                        )
+                    )
+
+                    closing_body = page.lower().rfind("</body>")
+
+                    if closing_body != -1:
+                        page = (
+                            page[:closing_body]
+                            + script
+                            + page[closing_body:]
+                        )
+                        response_body = page.encode("utf-8")
+
+                except (UnicodeDecodeError, LookupError) as error:
+                    print("HTML injection skipped:", type(error).__name__)
+
+            return web.Response(
+                status=upstream_response.status,
+                body=response_body,
+                headers=response_headers,
+            )
+
+    except aiohttp.ClientError as error:
+        print("Upstream connection error:", type(error).__name__)
+        return web.json_response(
+            {"error": "Juice Shop is unreachable"},
+            status=502,
+        )
+
 
 async def pipe(source, target):
-    async for msg in source:
-        if msg.type == aiohttp.WSMsgType.TEXT:
-            await target.send_str(msg.data)
-        elif msg.type == aiohttp.WSMsgType.BINARY:
-            await target.send_bytes(msg.data)
+    async for message in source:
+        if message.type == aiohttp.WSMsgType.TEXT:
+            await target.send_str(message.data)
+        elif message.type == aiohttp.WSMsgType.BINARY:
+            await target.send_bytes(message.data)
+
 
 async def forward_websocket(request):
     browser = web.WebSocketResponse()
     await browser.prepare(request)
+
     url = config.UPSTREAM.replace("http", "ws", 1) + request.path_qs
+
     async with request.app["client"].ws_connect(url) as server:
-        tasks = [asyncio.create_task(pipe(browser, server)), asyncio.create_task(pipe(server, browser))]
-        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        tasks = [
+            asyncio.create_task(pipe(browser, server)),
+            asyncio.create_task(pipe(server, browser)),
+        ]
+
+        await asyncio.wait(
+            tasks,
+            return_when=asyncio.FIRST_COMPLETED,
+        )
+
         for task in tasks:
             task.cancel()
+
     return browser
+
+
+def is_protected_write(request):
+    return (
+        request.method.upper() in ("POST", "PUT", "PATCH", "DELETE")
+        and request.path.startswith(("/api/", "/rest/"))
+    )
+
 
 async def handle(request):
     if request.headers.get("Upgrade", "").lower() == "websocket":
@@ -116,63 +382,136 @@ async def handle(request):
 
     start = time.perf_counter()
     session = session_id(request)
+
     score = scoring.bot_score(session) if config.SCORING else 0.0
+
     body = await request.read()
     action = "forwarded"
 
-    if config.BLOCK and score >= config.BLOCK_AT and checkout_guard.is_checkout(request):
-        resp, action = web.json_response({"error": "blocked"}, status=403), "blocked"
-    elif config.CAPTCHA and score >= config.CAPTCHA_AT and session not in captcha.verified:
-        if checkout_guard.is_checkout(request):
-            token = request.headers.get("X-Turnstile-Token")
-            is_valid = await captcha.verify_turnstile(token) if token else False
-            if is_valid:
-                captcha.verified.add(session)
+    # Block high-risk API write operations.
+    if (
+        config.BLOCK
+        and score >= config.BLOCK_AT
+        and is_protected_write(request)
+    ):
+        resp = web.json_response(
+            {"error": "Request blocked due to suspicious activity"},
+            status=403,
+        )
+        action = "blocked"
+
+    # Every checkout requires a fresh Turnstile token when CAPTCHA is enabled.
+    elif config.CAPTCHA and checkout_guard.is_checkout(request):
+        token = request.headers.get("X-Turnstile-Token", "")
+
+        if not await captcha.verify_turnstile(token):
+            resp = web.json_response(
+                {"error": "Invalid or missing CAPTCHA token"},
+                status=403,
+            )
+            action = "captcha_failed"
+
+        else:
+            if config.RATE_LIMIT and request.path.startswith(("/api/", "/rest/")):
+                if await limiter.wait(session, score):
+                    action = "delayed"
+
+            if config.CHECKOUT_GUARD:
+                resp, guard_action = await checkout_guard.checkout(
+                    request, body, forward
+                )
+                if guard_action != "forwarded":
+                    action = guard_action
+                else:
+                    action = "captcha_passed"
+            else:
                 resp = await forward(request, body)
                 action = "captcha_passed"
-            else:
-                resp, action = web.json_response({"error": "Invalid or missing CAPTCHA token"}, status=403), "captcha_failed"
-        else:
-            resp, action = captcha.challenge(request), "captcha_redirect"
+
     else:
         if config.RATE_LIMIT and request.path.startswith(("/api/", "/rest/")):
             if await limiter.wait(session, score):
                 action = "delayed"
+
         if config.CHECKOUT_GUARD and checkout_guard.is_checkout(request):
-            resp, guard_action = await checkout_guard.checkout(request, body, forward)
+            resp, guard_action = await checkout_guard.checkout(
+                request, body, forward
+            )
             if guard_action != "forwarded":
                 action = guard_action
         else:
             resp = await forward(request, body)
 
     event = {
-        "time": datetime.now(timezone.utc).isoformat(), "session": session,
-        "method": request.method, "path": request.path_qs, "status": resp.status,
-        "ms": round((time.perf_counter() - start) * 1000, 2), "score": score, "action": action,
+        "time": datetime.now(timezone.utc).isoformat(),
+        "session": session,
+        "method": request.method,
+        "path": request.path_qs,
+        "status": resp.status,
+        "ms": round((time.perf_counter() - start) * 1000, 2),
+        "score": score,
+        "action": action,
     }
+
     request.app["log"].writerow(event)
     scoring.on_request(event)
+
     return resp
+
 
 async def setup(app):
     config.LOG_DIR.mkdir(parents=True, exist_ok=True)
-    log_path = config.LOG_DIR / f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.csv"
-    log_file = open(log_path, "w", newline="", encoding="utf-8", buffering=1)
+
+    log_path = config.LOG_DIR / (
+        f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.csv"
+    )
+
+    log_file = open(
+        log_path,
+        "w",
+        newline="",
+        encoding="utf-8",
+        buffering=1,
+    )
+
     app["log"] = csv.DictWriter(log_file, LOG_FIELDS)
     app["log"].writeheader()
-    app["client"] = aiohttp.ClientSession(auto_decompress=False)
-    print(f"Proxying :{config.PORT} -> {config.UPSTREAM}, logging to {log_path}")
+
+    app["client"] = aiohttp.ClientSession(
+        auto_decompress=False
+    )
+
+    print(
+        f"Proxying :{config.PORT} -> {config.UPSTREAM}, "
+        f"logging to {log_path}"
+    )
+
+    if config.CAPTCHA:
+        if not config.TURNSTILE_SITE_KEY:
+            print("WARNING: Turnstile site key is not configured")
+        if not config.TURNSTILE_SECRET_KEY:
+            print("WARNING: Turnstile secret key is not configured")
+
     yield
+
     await app["client"].close()
     log_file.close()
 
+
 def main():
-    app = web.Application(client_max_size=10 * 1024 * 1024)
+    app = web.Application(
+        client_max_size=10 * 1024 * 1024
+    )
+
     app.cleanup_ctx.append(setup)
-    app.router.add_get(captcha.URL, captcha.show)
-    app.router.add_post(captcha.URL, captcha.submit)
     app.router.add_route("*", "/{tail:.*}", handle)
-    web.run_app(app, port=config.PORT, print=None)
+
+    web.run_app(
+        app,
+        port=config.PORT,
+        print=None,
+    )
+
 
 if __name__ == "__main__":
     main()
