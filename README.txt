@@ -140,3 +140,53 @@ multi_session_scalping/20261104T135131.csv - mid-term Table 2
 multi_session_scalping/20261126T142218.csv - re-run, 26 Nov
 checkout_abandonment/attempts-20261124T*.csv - 3 runs, 24 Nov
 direct_api_purchase/20261124T*Z/ - 2 runs, 24 Nov (1 and 10 orders)
+
+MouseReader
+
+For now, a prototype mouse movement reader has been appended to the additional <script\> that gets injected to juice-shop (The INJECTED_HTML in proxy.py)
+
+Currently is fully manual.
+
+To use:
+```
+const reader = new MouseReader();
+reader.startRead();
+```
+to start recording mouse movements.
+
+To end recording and POST the results to some API:
+```
+reader.PostNStop("http://localhost:8000");
+```
+POST sends a json with the following format:
+```
+{
+    width: <Viewport width>,
+    height: <Viewport height>,
+    points: [{
+        rawx: <Viewport x pos>,
+        rawy: <Viewport y pos>,
+        scrollX: <How far right has been scrolled>,
+        scrollY: <How far down has been scrolled>,
+        x: rawx + scrollX,
+        y: rawy + scrollY,
+        t: <time recording was taken>
+    }]
+}
+```
+
+MouseReader by default polls every 1 second. This can be changed on instantiation:
+```
+const reader = new MouseReader(tick=5); //Poll every 5 seconds
+```
+
+If scrolling is not properly recorded, it might be because the scroll pane is different. Currently it seems as though all pages share the same scroll object:
+```
+document.getElementsByClassName("mat-drawer-content mat-sidenav-content")[0]
+```
+but if it changes, set the 'scrollObj' property:
+```
+reader.scrollObj = <insert reference to obj>
+```
+
+Read more in INJECTED_HTML in proxy.py

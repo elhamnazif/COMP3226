@@ -559,6 +559,175 @@ INJECTED_HTML = r"""
         startObserver();
     }
 })();
+
+//To read mouse movements in client
+
+class MouseReader{
+    //Reading stuff
+    #buffer = [];
+    #curPos = {
+        rawx: -1,
+        rawy: -1,
+        scrollX: -1,
+        scrollY: -1,
+        x: -1.0,
+        y: -1.0,
+        t: Date.now()
+    };
+    #lastTime = -1;
+    #watcherID;
+
+    //Config stuff
+    #tickRate;
+    #readDelay;
+    scrollObj = document.getElementsByClassName("mat-drawer-content mat-sidenav-content")[0] //This is the scroll element for seemingly eveything
+
+    //All times are in seconds
+    //Tick : How often mouse position is read
+    //readDelay: Additional delay before reading the 1st value. Total delay = tick + readDelay
+    constructor(tick = 1, readDelay=0.005){
+        this.setTickRate(tick);
+        this.#readDelay = this.toMilSec(readDelay);
+    }
+
+    //Handles POSTing payload to endpoint
+    //Returns true if successful, false otherwise
+    async #Upload(payload, endpoint){
+        try{
+            const resp = await fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if(!resp.ok){
+                throw new Error("Status: ${resp.status}");
+            }
+
+            const res = await resp.json();
+
+            //do smtg with the response (like pass or fail)
+
+            console.log('Done!',res)
+
+            return true
+        } catch (error) {
+            console.error('Err:',error)
+
+            return false
+        }
+    }
+
+    //Update current position
+    #Read = (mouseEvent) => {
+        this.#curPos = {
+            rawx: mouseEvent.pageX,
+            rawy: mouseEvent.pageY,
+            scrollX: this.scrollObj.scrollLeft,
+            scrollY: this.scrollObj.scrollTop,
+            x: mouseEvent.pageX + this.scrollObj.scrollLeft,
+            y: mouseEvent.pageY + this.scrollObj.scrollTop,
+            t: Date.now()
+        }
+    }
+
+    //Push current position to buffer
+    #writeBuffer = () => {
+        //Since the mouse movement triggers an event and not polling, need to check if mouse hasn't moved, i.e. curPost.time == lastTime
+        //to update the new time
+        if(this.#lastTime == this.#curPos.t){
+            this.#curPos.t = Date.now();
+        }
+        this.#buffer.push({...this.#curPos});
+        this.#lastTime = this.#curPos.t;
+    }
+
+    //Start recording
+    startRead(){
+        window.addEventListener("mousemove", this.#Read, {passive: true});
+
+        // Wait a bit more than the tick rate for curPos to have the new value
+        setTimeout(() => {
+            this.#watcherID = setInterval(this.#writeBuffer, this.#tickRate)
+        }, this.#tickRate + this.#readDelay)
+    }
+
+    //Stop recording and clear buffer
+    stopRead(){
+        window.removeEventListener("mousemove", this.#Read, {passive: true})
+        clearInterval(this.#watcherID)
+        this.resetRead()
+    }
+
+    //Post current buffer to endpoint
+    async PostTrack(endpoint){
+        if(this.#buffer.length > 0){
+            let succ = await this.#Upload(this.getPayload(), endpoint);
+            this.resetRead();
+
+            console.log(succ);
+
+            return succ;
+        } else {
+            console.log("Buffer is empty!");
+
+            return false;
+        }
+    }
+
+    //Post current buffer and stop recording
+    async PostNStop(endpoint){
+        await this.PostTrack(endpoint);
+        this.stopRead();
+    }
+
+    //Post current buffer and restart recording
+    async PostNRestart(endpoint){
+        await this.PostNStop(endpoint);
+        this.startRead();
+    }
+
+    //Clear buffer
+    resetRead(){
+        this.#buffer = [];
+    }
+
+    getBuffer(){
+        return this.#buffer;
+    }
+
+    //Get the payload that will be sent
+    getPayload(){
+        return {
+            width: window.innerWidth,
+            height: window.innerHeight,
+            points: this.#buffer
+        };
+    }
+
+    toMilSec(secs){
+        return secs*1000
+    }
+
+    fromMilSecs(msecs){
+        return msecs/1000;
+    }
+
+    setTickRate(tick){
+        this.#tickRate = tick*1000;
+    }
+
+    getTickRate(tick){
+        return fromMilSecs(this.#tickRate);
+    }
+
+    getCurPos(){
+        return this.#curPos;
+    }
+}
+
 </script>
 """
 
