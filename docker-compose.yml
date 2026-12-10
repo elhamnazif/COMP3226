@@ -20,6 +20,7 @@ services:
     environment:
       UPSTREAM: http://juice-shop:3000
       LOG_DIR: /logs
+      MOUSE_DIR: /mouse
       SCORING: ${SCORING:-1}
       RATE_LIMIT: ${RATE_LIMIT:-1}
       CAPTCHA: ${CAPTCHA:-1}
@@ -31,6 +32,7 @@ services:
       # ---------------------------------
     volumes:
       - ./results/raw/proxy:/logs
+      - ./results/raw/mouse:/mouse
     depends_on:
       juice-shop:
         condition: service_healthy

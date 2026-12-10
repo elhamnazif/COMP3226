@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@humanjs/playwright": "0.12.0",
+    "playwright": "1.65.2"
+  }
+}

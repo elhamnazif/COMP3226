@@ -14,6 +14,8 @@ This module does not implement rate limiting.
 import time
 from collections import defaultdict, deque
 
+import telemetry
+
 
 # Keep suspicious activity from the previous 60 seconds.
 WINDOW_SECONDS = 60
@@ -131,8 +133,18 @@ def on_request(event):
     if method == "POST" and "/checkout" in path:
         _record(session, "checkout", now)
 
+    telemetry.on_request(event)
+
+
+def on_mouse(session, points):
+    telemetry.on_mouse(session, points)
+
 
 def bot_score(session):
+    return max(rule_score(session), telemetry.score(session))
+
+
+def rule_score(session):
     """
     Calculate a risk score between 0.0 and 1.0.
 

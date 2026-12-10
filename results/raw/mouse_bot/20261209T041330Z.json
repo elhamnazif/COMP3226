@@ -1,0 +1,33 @@
+{
+  "base_url": "http://127.0.0.1:8080",
+  "sessions": [
+    {
+      "session": "user-41",
+      "start": "2026-12-09T04:12:27.656Z",
+      "end": "2026-12-09T04:12:41.764Z",
+      "mode": "straight",
+      "personality": null
+    },
+    {
+      "session": "user-42",
+      "start": "2026-12-09T04:12:41.925Z",
+      "end": "2026-12-09T04:12:55.899Z",
+      "mode": "straight",
+      "personality": null
+    },
+    {
+      "session": "user-43",
+      "start": "2026-12-09T04:12:56.181Z",
+      "end": "2026-12-09T04:13:11.622Z",
+      "mode": "straight",
+      "personality": null
+    },
+    {
+      "session": "user-44",
+      "start": "2026-12-09T04:13:11.836Z",
+      "end": "2026-12-09T04:13:26.342Z",
+      "mode": "straight",
+      "personality": null
+    }
+  ]
+}

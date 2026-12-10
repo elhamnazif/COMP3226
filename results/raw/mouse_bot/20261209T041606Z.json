@@ -1,0 +1,61 @@
+{
+  "base_url": "http://127.0.0.1:8080",
+  "sessions": [
+    {
+      "session": "user-45",
+      "start": "2026-12-09T04:13:31.847Z",
+      "end": "2026-12-09T04:13:53.474Z",
+      "mode": "humanjs",
+      "personality": "careful"
+    },
+    {
+      "session": "user-46",
+      "start": "2026-12-09T04:13:53.780Z",
+      "end": "2026-12-09T04:14:08.336Z",
+      "mode": "humanjs",
+      "personality": "fast"
+    },
+    {
+      "session": "user-47",
+      "start": "2026-12-09T04:14:08.502Z",
+      "end": "2026-12-09T04:14:31.643Z",
+      "mode": "humanjs",
+      "personality": "distracted"
+    },
+    {
+      "session": "user-48",
+      "start": "2026-12-09T04:14:31.781Z",
+      "end": "2026-12-09T04:14:46.928Z",
+      "mode": "humanjs",
+      "personality": "precise"
+    },
+    {
+      "session": "user-49",
+      "start": "2026-12-09T04:14:47.068Z",
+      "end": "2026-12-09T04:15:07.446Z",
+      "mode": "humanjs",
+      "personality": "careful"
+    },
+    {
+      "session": "user-50",
+      "start": "2026-12-09T04:15:07.568Z",
+      "end": "2026-12-09T04:15:20.991Z",
+      "mode": "humanjs",
+      "personality": "fast"
+    },
+    {
+      "session": "user-51",
+      "start": "2026-12-09T04:15:21.104Z",
+      "end": "2026-12-09T04:15:49.716Z",
+      "mode": "humanjs",
+      "personality": "distracted"
+    },
+    {
+      "session": "user-52",
+      "start": "2026-12-09T04:15:49.835Z",
+      "end": "2026-12-09T04:16:06.759Z",
+      "mode": "humanjs",
+      "personality": "precise"
+    }
+  ]
+}

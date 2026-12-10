@@ -15,6 +15,7 @@ Our code and data:
   docker-compose.yml        Starts Juice Shop and the proxy
   target/                   Testbed scripts (precondition check and reset)
   src/                      Defensive middleware (reverse proxy)
+  detection/                Mouse model training
   evaluation/bots/          Attack and workload bots
   results/raw/<bot>/        Raw bot output, one timestamped file/folder per run
   pyproject.toml, uv.lock   Python dependencies (requirements.txt is exported
@@ -71,6 +72,10 @@ results/raw/proxy/<start time>.csv. On top of that:
                      now, so CAPTCHA and blocking (0.9+, checkout only) never
                      trigger yet
   config.py          thresholds and rates
+  mouse.py           receives mouse positions from every page (MouseReader
+                     in proxy.py) and saves them to results/raw/mouse/
+  telemetry.py       scores 0.8 for sessions that shop while barely moving
+                     the mouse (API-only bots, plain Playwright clicks)
 
 Parts can be switched off for the ablation runs, e.g.
 
@@ -81,6 +86,18 @@ Parts can be switched off for the ablation runs, e.g.
 To run it outside Docker against Juice Shop on :3000:
 
   uv run python src/proxy.py
+
+Mouse model (detection/)
+
+Random Forest trained on the Iliou et al. (2021) Web Bot Detection Dataset
+(https://m4d.iti.gr/web-bot-detection-dataset/, CC BY-NC-SA). The dataset
+isn't in the repo; the first command downloads it to data/.
+
+  uv run python detection/download_data.py
+  uv run python detection/train_mouse.py
+
+This saves src/models/mouse_rf.joblib and the cross-validation scores in
+results/mouse_model.json. Features are in src/mouse_features.py.
 
 Bots (evaluation/bots/)
 
@@ -118,6 +135,20 @@ ones, so they run unattended after a reset.
   reservation_cycling_bot.py (You Shen)
     Cycles throwaway accounts to hold all limited-stock items.
     Run scrape_stock.py first.
+
+  mouse_bot/mouse_bot.mjs (Elham)
+    Browser shops through the proxy so its mouse data gets recorded. Node,
+    because HumanJS is a JavaScript library. Needs Node 20+:
+
+      cd evaluation/bots/mouse_bot
+      npm ci
+      npx playwright install chromium
+      node mouse_bot.mjs --mode humanjs --runs 4
+
+    --mode teleport (plain Playwright clicks), straight (straight lines at
+    a steady speed) or humanjs (curved, human-like paths, cycling through
+    HumanJS's four personalities). Sessions used are saved to
+    results/raw/mouse_bot/ so train_mouse.py can label them.
 
 Helper modules (not run directly):
   juice_shop_functions.py, parse_qty.py, testbed.py

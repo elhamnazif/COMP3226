@@ -9,6 +9,7 @@ def flag(name):
 UPSTREAM = os.environ.get("UPSTREAM", "http://127.0.0.1:3000")
 PORT = int(os.environ.get("PORT", "8080"))
 LOG_DIR = Path(os.environ.get("LOG_DIR", Path(__file__).parents[1] / "results" / "raw" / "proxy"))
+MOUSE_DIR = Path(os.environ.get("MOUSE_DIR", Path(__file__).parents[1] / "results" / "raw" / "mouse"))
 
 # set to 0 to switch a part off for the ablation runs
 SCORING = flag("SCORING")

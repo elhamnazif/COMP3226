@@ -5,3 +5,5 @@ results/raw/**/*.png
 results/raw/stock_scrape/
 results/raw/reservation_cycling/accounts.txt
 COMP3226_Group*_Prototype.zip
+data/
+node_modules/

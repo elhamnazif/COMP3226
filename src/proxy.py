@@ -11,6 +11,7 @@ from multidict import CIMultiDict
 import captcha
 import checkout_guard
 import config
+import mouse
 import scoring
 from limiter import limiter
 from session import session_id
@@ -559,7 +560,11 @@ INJECTED_HTML = r"""
         startObserver();
     }
 })();
+</script>
+"""
 
+MOUSE_HTML = r"""
+<script>
 //To read mouse movements in client
 
 class MouseReader{
@@ -631,6 +636,7 @@ class MouseReader{
             y: mouseEvent.pageY + this.scrollObj.scrollTop,
             t: Date.now()
         }
+        if(this.#tickRate == 0) this.#buffer.push({...this.#curPos});
     }
 
     //Push current position to buffer
@@ -647,6 +653,7 @@ class MouseReader{
     //Start recording
     startRead(){
         window.addEventListener("mousemove", this.#Read, {passive: true});
+        if(this.#tickRate == 0) return;
 
         // Wait a bit more than the tick rate for curPos to have the new value
         setTimeout(() => {
@@ -728,6 +735,16 @@ class MouseReader{
     }
 }
 
+// wait for Angular to render the scroll pane MouseReader reads
+(function () {
+    var wait = setInterval(function () {
+        if (!document.querySelector(".mat-sidenav-content")) return;
+        clearInterval(wait);
+        var reader = new MouseReader(0);
+        reader.startRead();
+        setInterval(function () { reader.PostTrack("/proxy/mouse"); }, 2000);
+    }, 200);
+})();
 </script>
 """
 
@@ -758,24 +775,26 @@ async def forward(request, body):
             if (
                 request.method == "GET"
                 and "text/html" in content_type.lower()
-                and config.CAPTCHA
-                and config.TURNSTILE_SITE_KEY
             ):
                 try:
                     page = response_body.decode("utf-8")
 
-                    script = (
-                        '<script src="https://challenges.cloudflare.com/'
-                        'turnstile/v0/api.js?render=explicit&onload='
-                        '__checkoutTurnstileReady" async defer></script>'
-                        + INJECTED_HTML.replace(
-                            "__SITE_KEY__",
-                            html.escape(
-                                config.TURNSTILE_SITE_KEY,
-                                quote=True,
-                            ),
+                    script = MOUSE_HTML
+
+                    if config.CAPTCHA and config.TURNSTILE_SITE_KEY:
+                        script = (
+                            '<script src="https://challenges.cloudflare.com/'
+                            'turnstile/v0/api.js?render=explicit&onload='
+                            '__checkoutTurnstileReady" async defer></script>'
+                            + INJECTED_HTML.replace(
+                                "__SITE_KEY__",
+                                html.escape(
+                                    config.TURNSTILE_SITE_KEY,
+                                    quote=True,
+                                ),
+                            )
+                            + script
                         )
-                    )
 
                     closing_body = page.lower().rfind("</body>")
 
@@ -1077,7 +1096,9 @@ def main():
     )
 
     app.cleanup_ctx.append(setup)
+    app.cleanup_ctx.append(mouse.setup)
 
+    app.router.add_post(mouse.URL, mouse.collect)
     app.router.add_route(
         "*",
         "/{tail:.*}",
