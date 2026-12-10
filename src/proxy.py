@@ -270,11 +270,17 @@ INJECTED_HTML = r"""
 
         var container = document.createElement("div");
         container.id = "turnstile-checkout-container";
-        container.style.margin = "12px 0";
-        container.style.padding = "8px";
+        container.style.margin = "16px 0";
+        container.style.padding = "12px";
         container.style.border = "1px solid #dddddd";
         container.style.borderRadius = "6px";
         container.style.background = "#ffffff";
+
+        // Prevent the white background from stretching across the checkout
+        container.style.display = "inline-block";
+        container.style.width = "fit-content";
+        container.style.maxWidth = "100%";
+        container.style.boxSizing = "border-box";
 
         var heading = document.createElement("div");
         heading.textContent = "Verify you are human";
