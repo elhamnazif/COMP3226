@@ -270,14 +270,14 @@ INJECTED_HTML = r"""
 
         var container = document.createElement("div");
         container.id = "turnstile-checkout-container";
-        container.style.margin = "16px 0";
-        container.style.padding = "12px";
+        container.style.margin = "12px 0";
+        container.style.padding = "8px";
         container.style.border = "1px solid #dddddd";
         container.style.borderRadius = "6px";
         container.style.background = "#ffffff";
 
         var heading = document.createElement("div");
-        heading.textContent = "Security verification";
+        heading.textContent = "Verify you are human";
         heading.style.fontWeight = "600";
         heading.style.marginBottom = "8px";
 
@@ -304,7 +304,8 @@ INJECTED_HTML = r"""
                 callback: window.__checkoutTurnstileSuccess,
                 "expired-callback": window.__checkoutTurnstileExpired,
                 "error-callback": window.__checkoutTurnstileError,
-                theme: "light"
+                theme: "light",
+                size: "compact"
             });
         } catch (error) {
             showMessage(
