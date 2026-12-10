@@ -282,11 +282,6 @@ INJECTED_HTML = r"""
         container.style.maxWidth = "100%";
         container.style.boxSizing = "border-box";
 
-        var heading = document.createElement("div");
-        heading.textContent = "Verify you are human";
-        heading.style.fontWeight = "600";
-        heading.style.marginBottom = "8px";
-
         var widget = document.createElement("div");
         widget.id = "turnstile-widget";
 
@@ -297,7 +292,6 @@ INJECTED_HTML = r"""
         message.style.fontSize = "13px";
         message.style.marginTop = "8px";
 
-        container.appendChild(heading);
         container.appendChild(widget);
         container.appendChild(message);
 
@@ -311,7 +305,7 @@ INJECTED_HTML = r"""
                 "expired-callback": window.__checkoutTurnstileExpired,
                 "error-callback": window.__checkoutTurnstileError,
                 theme: "light",
-                size: "compact"
+                size: "normal"
             });
         } catch (error) {
             showMessage(
