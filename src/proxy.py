@@ -2,7 +2,9 @@ import asyncio
 import csv
 import html
 import time
+import uuid
 from datetime import datetime, timezone
+from itertools import count
 
 import aiohttp
 from aiohttp import web
@@ -11,11 +13,9 @@ from multidict import CIMultiDict
 import captcha
 import checkout_guard
 import config
-import mouse
 import scoring
 from limiter import limiter
 from session import session_id
-
 
 SKIP_HEADERS = {
     "connection",
@@ -34,6 +34,11 @@ LOG_FIELDS = [
     "time", "session", "method", "path",
     "status", "ms", "score", "action",
     "captcha_header_present", "captcha_verified",
+    "request_id", "run_id", "rate_limit_enabled", "adaptive_enabled",
+    "captcha_enabled", "scoring_enabled", "block_enabled", "checkout_guard_enabled",
+    "rate_limit_checked", "rate_limit_allowed", "rate_limit_reason",
+    "effective_rate", "tokens_remaining", "retry_after", "rate", "burst",
+    "received_at", "arrival_seq",
 ]
 
 
@@ -276,11 +281,10 @@ INJECTED_HTML = r"""
         container.style.borderRadius = "6px";
         container.style.background = "#ffffff";
 
-        // Prevent the white background from stretching across the checkout
-        container.style.display = "inline-block";
-        container.style.width = "fit-content";
-        container.style.maxWidth = "100%";
-        container.style.boxSizing = "border-box";
+        var heading = document.createElement("div");
+        heading.textContent = "Security verification";
+        heading.style.fontWeight = "600";
+        heading.style.marginBottom = "8px";
 
         var widget = document.createElement("div");
         widget.id = "turnstile-widget";
@@ -292,6 +296,7 @@ INJECTED_HTML = r"""
         message.style.fontSize = "13px";
         message.style.marginTop = "8px";
 
+        container.appendChild(heading);
         container.appendChild(widget);
         container.appendChild(message);
 
@@ -304,8 +309,7 @@ INJECTED_HTML = r"""
                 callback: window.__checkoutTurnstileSuccess,
                 "expired-callback": window.__checkoutTurnstileExpired,
                 "error-callback": window.__checkoutTurnstileError,
-                theme: "light",
-                size: "normal"
+                theme: "light"
             });
         } catch (error) {
             showMessage(
@@ -561,11 +565,7 @@ INJECTED_HTML = r"""
         startObserver();
     }
 })();
-</script>
-"""
 
-MOUSE_HTML = r"""
-<script>
 //To read mouse movements in client
 
 class MouseReader{
@@ -637,7 +637,6 @@ class MouseReader{
             y: mouseEvent.pageY + this.scrollObj.scrollTop,
             t: Date.now()
         }
-        if(this.#tickRate == 0) this.#buffer.push({...this.#curPos});
     }
 
     //Push current position to buffer
@@ -654,7 +653,6 @@ class MouseReader{
     //Start recording
     startRead(){
         window.addEventListener("mousemove", this.#Read, {passive: true});
-        if(this.#tickRate == 0) return;
 
         // Wait a bit more than the tick rate for curPos to have the new value
         setTimeout(() => {
@@ -736,16 +734,6 @@ class MouseReader{
     }
 }
 
-// wait for Angular to render the scroll pane MouseReader reads
-(function () {
-    var wait = setInterval(function () {
-        if (!document.querySelector(".mat-sidenav-content")) return;
-        clearInterval(wait);
-        var reader = new MouseReader(0);
-        reader.startRead();
-        setInterval(function () { reader.PostTrack("/proxy/mouse"); }, 2000);
-    }, 200);
-})();
 </script>
 """
 
@@ -776,26 +764,24 @@ async def forward(request, body):
             if (
                 request.method == "GET"
                 and "text/html" in content_type.lower()
+                and config.CAPTCHA
+                and config.TURNSTILE_SITE_KEY
             ):
                 try:
                     page = response_body.decode("utf-8")
 
-                    script = MOUSE_HTML
-
-                    if config.CAPTCHA and config.TURNSTILE_SITE_KEY:
-                        script = (
-                            '<script src="https://challenges.cloudflare.com/'
-                            'turnstile/v0/api.js?render=explicit&onload='
-                            '__checkoutTurnstileReady" async defer></script>'
-                            + INJECTED_HTML.replace(
-                                "__SITE_KEY__",
-                                html.escape(
-                                    config.TURNSTILE_SITE_KEY,
-                                    quote=True,
-                                ),
-                            )
-                            + script
+                    script = (
+                        '<script src="https://challenges.cloudflare.com/'
+                        'turnstile/v0/api.js?render=explicit&onload='
+                        '__checkoutTurnstileReady" async defer></script>'
+                        + INJECTED_HTML.replace(
+                            "__SITE_KEY__",
+                            html.escape(
+                                config.TURNSTILE_SITE_KEY,
+                                quote=True,
+                            ),
                         )
+                    )
 
                     closing_body = page.lower().rfind("</body>")
 
@@ -876,178 +862,114 @@ def is_protected_write(request):
 
 
 async def handle(request):
+    # WebSocket messages and static assets are outside this HTTP API limiter.
     if request.headers.get("Upgrade", "").lower() == "websocket":
         return await forward_websocket(request)
 
+    received_at = datetime.now(timezone.utc).isoformat()
+    arrival_seq = next(request.app["arrival_counter"])
+
     start = time.perf_counter()
     session = session_id(request)
-
-    score = (
-        scoring.bot_score(session)
-        if config.SCORING
-        else 0.0
-    )
-
-    body = await request.read()
+    score = scoring.bot_score(session) if config.SCORING else 0.0
+    try:
+        request_id = str(uuid.UUID(request.headers.get("X-Request-ID", "")))
+    except (ValueError, AttributeError):
+        request_id = str(uuid.uuid4())
+    # Request ID is correlation metadata only: it never grants a new bucket.
+    decision = None
     action = "forwarded"
-
-    captcha_header_present = bool(
-        request.headers.get("X-Turnstile-Token", "")
-    )
-
+    captcha_header_present = bool(request.headers.get("X-Turnstile-Token", ""))
     captcha_verified = ""
+    api_request = request.path.startswith(("/api/", "/rest/"))
 
-    # Verify checkout CAPTCHA before bot-score blocking.
-    if (
-        config.CAPTCHA
-        and checkout_guard.is_checkout(request)
-    ):
-        token = request.headers.get(
-            "X-Turnstile-Token",
-            "",
+    if config.RATE_LIMIT and api_request:
+        decision = limiter.check(session, score)
+
+    if decision is not None and not decision.allowed:
+        # No body read, upstream call or Cloudflare call on this path.
+        action = "rate_limited" if decision.reason == "exhausted" else "limiter_capacity"
+        resp = web.json_response(
+            {"error": "Too many requests" if decision.reason == "exhausted"
+             else "Rate limiter capacity reached", "retry_after": decision.retry_after},
+            status=429 if decision.reason == "exhausted" else 503,
+            headers={"Retry-After": str(decision.retry_after), "Cache-Control": "no-store"},
         )
-
-        print(
-            "Checkout CAPTCHA received:",
-            "token present" if token else "token missing",
-        )
-
-        captcha_verified = await captcha.verify_turnstile(token)
-
-        print(
-            "Checkout CAPTCHA verification:",
-            "passed" if captcha_verified else "failed",
-        )
-
-        if not captcha_verified:
-            resp = web.json_response(
-                {"error": "Invalid or missing CAPTCHA token"},
-                status=403,
-            )
-
-            action = "captcha_failed"
-
-        elif (
-            config.BLOCK
-            and score >= config.BLOCK_AT
-            and is_protected_write(request)
-        ):
-            resp = web.json_response(
-                {
-                    "error": "Request blocked due to suspicious activity"
-                },
-                status=403,
-            )
-
-            action = "blocked"
-
-        else:
-            if (
-                config.RATE_LIMIT
-                and request.path.startswith(("/api/", "/rest/"))
-            ):
-                if await limiter.wait(session, score):
-                    action = "delayed"
-
-            if config.CHECKOUT_GUARD:
-                resp, guard_action = await checkout_guard.checkout(
-                    request,
-                    body,
-                    forward,
+    else:
+        try:
+            body = await request.read()
+            checkout = checkout_guard.is_checkout(request)
+            if config.CAPTCHA and checkout:
+                captcha_verified = await captcha.verify_turnstile(
+                    request.headers.get("X-Turnstile-Token", "")
                 )
-
-                if guard_action != "forwarded":
-                    action = guard_action
-                else:
+            if config.CAPTCHA and checkout and not captcha_verified:
+                resp = web.json_response(
+                    {"error": "Invalid or missing CAPTCHA token"}, status=403
+                )
+                action = "captcha_failed"
+            elif config.BLOCK and score >= config.BLOCK_AT and is_protected_write(request):
+                resp = web.json_response(
+                    {"error": "Request blocked due to suspicious activity"}, status=403
+                )
+                action = "blocked"
+            elif config.CHECKOUT_GUARD and checkout:
+                resp, action = await checkout_guard.checkout(request, body, forward)
+                if action == "forwarded" and captcha_verified:
                     action = "captcha_passed"
-
             else:
                 resp = await forward(request, body)
-                action = "captcha_passed"
+                if captcha_verified:
+                    action = "captcha_passed"
+        except web.HTTPException as error:
+            resp = web.json_response({"error": error.reason}, status=error.status)
+            action = "request_error"
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            resp = web.json_response({"error": "Upstream request failed"}, status=502)
+            action = "upstream_error"
 
-    elif (
-        config.BLOCK
-        and score >= config.BLOCK_AT
-        and is_protected_write(request)
-    ):
-        resp = web.json_response(
-            {
-                "error": "Request blocked due to suspicious activity"
-            },
-            status=403,
-        )
-
-        action = "blocked"
-
-    else:
-        if (
-            config.RATE_LIMIT
-            and request.path.startswith(("/api/", "/rest/"))
-        ):
-            if await limiter.wait(session, score):
-                action = "delayed"
-
-        if (
-            config.CHECKOUT_GUARD
-            and checkout_guard.is_checkout(request)
-        ):
-            resp, guard_action = await checkout_guard.checkout(
-                request,
-                body,
-                forward,
-            )
-
-            if guard_action != "forwarded":
-                action = guard_action
-
-        else:
-            resp = await forward(request, body)
-
+    # Test metadata and flags never alter enforcement. No auth/token values logged.
+    resp.headers["X-Request-ID"] = request_id
     event = {
         "time": datetime.now(timezone.utc).isoformat(),
-        "session": session,
-        "method": request.method,
-        "path": request.path_qs,
-        "status": resp.status,
-        "ms": round(
-            (time.perf_counter() - start) * 1000,
-            2,
-        ),
-        "score": score,
-        "action": action,
+        "session": session, "method": request.method, "path": request.path,
+        "status": resp.status, "ms": round((time.perf_counter()-start)*1000, 3),
+        "score": score, "action": action,
         "captcha_header_present": captcha_header_present,
         "captcha_verified": captcha_verified,
+        "request_id": request_id, "run_id": config.EVIDENCE_RUN_ID,
+        "rate_limit_enabled": int(config.RATE_LIMIT),
+        "adaptive_enabled": int(config.RL_ADAPTIVE),
+        "captcha_enabled": int(config.CAPTCHA), "scoring_enabled": int(config.SCORING),
+        "block_enabled": int(config.BLOCK), "checkout_guard_enabled": int(config.CHECKOUT_GUARD),
+        "rate_limit_checked": int(decision is not None),
+        "rate_limit_allowed": "" if decision is None else int(decision.allowed),
+        "rate_limit_reason": "" if decision is None else decision.reason,
+        "effective_rate": "" if decision is None else round(decision.rate, 4),
+        "tokens_remaining": "" if decision is None else round(decision.remaining, 4),
+        "retry_after": "" if decision is None else decision.retry_after,
+        "rate": config.RATE, "burst": config.BURST,
+        "received_at": received_at,
+        "arrival_seq": arrival_seq,
     }
-
     request.app["log"].writerow(event)
-    scoring.on_request(event)
-
-    print(
-        "Request result:",
-        request.method,
-        request.path,
-        resp.status,
-        "score=",
-        score,
-        "action=",
-        action,
-        "captcha_header=",
-        captcha_header_present,
-        "captcha_verified=",
-        captcha_verified,
-    )
-
+    # Avoid raising suspicion just because our own limiter rejected a request.
+    if action not in ("rate_limited", "limiter_capacity"):
+        scoring.on_request(event)
+    print("Request result:", request_id, request.method, request.path,
+          resp.status, "score=", score, "action=", action)
     return resp
 
 
 async def setup(app):
+    app["arrival_counter"] = count(1)
     config.LOG_DIR.mkdir(
         parents=True,
         exist_ok=True,
     )
 
     log_path = config.LOG_DIR / (
-        f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.csv"
+        f"{datetime.now(timezone.utc):%Y%m%dT%H%M%S%fZ}_{uuid.uuid4().hex[:8]}.csv"
     )
 
     log_file = open(
@@ -1074,6 +996,10 @@ async def setup(app):
         f"logging to {log_path}"
     )
 
+    print("Rate policy:", {"run_id": config.EVIDENCE_RUN_ID,
+          "rate_limit": config.RATE_LIMIT, "rate": config.RATE,
+          "min_rate": config.MIN_RATE, "burst": config.BURST,
+          "adaptive": config.RL_ADAPTIVE, "identity": "TCP peer IP"})
     if config.CAPTCHA:
         if not config.TURNSTILE_SITE_KEY:
             print(
@@ -1097,9 +1023,7 @@ def main():
     )
 
     app.cleanup_ctx.append(setup)
-    app.cleanup_ctx.append(mouse.setup)
 
-    app.router.add_post(mouse.URL, mouse.collect)
     app.router.add_route(
         "*",
         "/{tail:.*}",
