@@ -3,6 +3,7 @@ import csv
 import html
 import time
 from datetime import datetime, timezone
+from itertools import count
 
 import aiohttp
 from aiohttp import web
@@ -34,6 +35,7 @@ LOG_FIELDS = [
     "time", "session", "method", "path",
     "status", "ms", "score", "action",
     "captcha_header_present", "captcha_verified",
+    "received_at", "arrival_seq",
 ]
 
 
@@ -879,6 +881,9 @@ async def handle(request):
     if request.headers.get("Upgrade", "").lower() == "websocket":
         return await forward_websocket(request)
 
+    received_at = datetime.now(timezone.utc).isoformat()
+    arrival_seq = next(request.app["arrival_counter"])
+
     start = time.perf_counter()
     session = session_id(request)
 
@@ -1017,9 +1022,11 @@ async def handle(request):
         "action": action,
         "captcha_header_present": captcha_header_present,
         "captcha_verified": captcha_verified,
+        "received_at": received_at,
+        "arrival_seq": arrival_seq,
     }
 
-    request.app["log"].writerow(event)
+    request.app["log"].writerow({**event, "path": request.path})
     scoring.on_request(event)
 
     print(
@@ -1041,6 +1048,7 @@ async def handle(request):
 
 
 async def setup(app):
+    app["arrival_counter"] = count(1)
     config.LOG_DIR.mkdir(
         parents=True,
         exist_ok=True,
