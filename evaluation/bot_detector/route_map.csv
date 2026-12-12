@@ -1,0 +1,7 @@
+﻿"method","path_pattern","action","route"
+"GET","/rest/products/search","product_browse","/rest/products/search"
+"GET","/rest/basket/[0-9]+","cart_view","/rest/basket/{id}"
+"POST","/api/BasketItems/?","cart_add","/api/BasketItems"
+"PUT","/api/BasketItems/[0-9]+","cart_update","/api/BasketItems/{id}"
+"DELETE","/api/BasketItems/[0-9]+","cart_remove","/api/BasketItems/{id}"
+"POST","/rest/basket/[0-9]+/checkout","checkout_submit","/rest/basket/{id}/checkout"

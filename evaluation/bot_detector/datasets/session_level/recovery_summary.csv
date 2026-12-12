@@ -1,0 +1,9 @@
+bot,files,action_count_rows,mapped_or_recorded_actions,outcome_rows,eligible_model_rows
+rapid_cart,3,3,100,0,0
+same_account_checkout_replay,2,2,6,0,0
+multi_session_scalping,3,9,15,0,0
+direct_api_purchase,6,13,68,0,0
+checkout_abandonment,3,0,0,13,0
+high_frequency_targeting,0,0,0,0,0
+reservation_cycling,0,0,0,0,0
+mouse_bot,4,20,288,0,20
