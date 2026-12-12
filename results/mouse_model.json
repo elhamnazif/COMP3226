@@ -2,75 +2,97 @@
   "sessions": {
     "advanced_bot": 170,
     "moderate_bot": 170,
-    "human": 109
+    "human": 109,
+    "js_humanjs": 12,
+    "js_human": 11,
+    "js_straight": 4
+  },
+  "no_movements": {
+    "js_teleport": 4
   },
   "movements": {
     "human": 17312,
     "advanced_bot": 4447,
-    "moderate_bot": 1676
+    "moderate_bot": 1676,
+    "js_human": 248,
+    "js_humanjs": 94,
+    "js_straight": 32
   },
+  "juice_shop_weight": 62.7,
   "per_movement": {
-    "tp": 5973,
-    "fp": 113,
-    "tn": 17199,
-    "fn": 150,
-    "precision": 0.981,
-    "recall": 0.976,
-    "f1": 0.978,
-    "fpr": 0.007
+    "tp": 6050,
+    "fp": 201,
+    "tn": 17359,
+    "fn": 199,
+    "precision": 0.968,
+    "recall": 0.968,
+    "f1": 0.968,
+    "fpr": 0.011
   },
   "per_session": {
-    "tp": 340,
+    "tp": 355,
     "fp": 0,
-    "tn": 109,
-    "fn": 0,
+    "tn": 120,
+    "fn": 1,
     "precision": 1.0,
-    "recall": 1.0,
-    "f1": 1.0,
+    "recall": 0.997,
+    "f1": 0.999,
     "fpr": 0.0
   },
-  "bots_caught": {
-    "advanced_bot": 1.0,
-    "moderate_bot": 1.0
+  "called_bot": {
+    "advanced_bot": "170/170",
+    "human": "0/109",
+    "js_human": "0/11",
+    "js_humanjs": "11/12",
+    "js_straight": "4/4",
+    "moderate_bot": "170/170"
+  },
+  "unseen_personalities": {
+    "careful": {
+      "caught": "2/3",
+      "probs": [
+        0.71,
+        0.51,
+        0.47
+      ]
+    },
+    "fast": {
+      "caught": "2/3",
+      "probs": [
+        0.48,
+        0.57,
+        0.52
+      ]
+    },
+    "distracted": {
+      "caught": "3/3",
+      "probs": [
+        0.62,
+        0.56,
+        0.65
+      ]
+    },
+    "precise": {
+      "caught": "3/3",
+      "probs": [
+        0.57,
+        0.69,
+        0.66
+      ]
+    }
   },
   "importance": {
-    "speed_std": 0.206,
-    "speed_mean": 0.163,
-    "accel_mean": 0.137,
-    "accel_std": 0.115,
-    "speed_max": 0.079,
-    "turn_std": 0.061,
-    "path": 0.054,
-    "turn_mean": 0.053,
-    "duration": 0.045,
-    "straightness": 0.038,
-    "distance": 0.026,
-    "peak_at": 0.021
-  },
-  "juice_shop": {
-    "js_humanjs": {
-      "sessions": 12,
-      "no_movements": 0,
-      "called_bot": 0,
-      "mean_prob": 0.125
-    },
-    "js_teleport": {
-      "sessions": 4,
-      "no_movements": 4,
-      "called_bot": 0,
-      "mean_prob": null
-    },
-    "js_straight": {
-      "sessions": 4,
-      "no_movements": 0,
-      "called_bot": 4,
-      "mean_prob": 0.753
-    },
-    "js_human": {
-      "sessions": 1,
-      "no_movements": 0,
-      "called_bot": 0,
-      "mean_prob": 0.011
-    }
+    "turn_mean": 0.187,
+    "accel_std": 0.122,
+    "speed_mean": 0.117,
+    "speed_std": 0.11,
+    "speed_max": 0.108,
+    "turn_std": 0.1,
+    "accel_mean": 0.073,
+    "distance": 0.055,
+    "path": 0.046,
+    "duration": 0.041,
+    "straightness": 0.029,
+    "peak_at": 0.013
   }
 }

@@ -1,8 +1,9 @@
-"""Mouse Random Forest on Iliou et al. (2021), tested on our Juice Shop sessions."""
+"""Mouse Random Forest on Iliou et al. (2021) plus our Juice Shop sessions."""
 
 import json
 import re
 import sys
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
@@ -89,7 +90,7 @@ def load_juice_shop():
             for run in runs:
                 # user ids restart after every reset, so match on the time too
                 if row["session"] == run["session"] and run["start"] <= row["time"] <= run["end"]:
-                    key = f"js-{run['start']:%H%M%S}-{row['session']}"
+                    key = f"js-{run['personality'] or run['mode']}-{run['start']:%H%M%S}-{row['session']}"
                     points.setdefault(key, (f"js_{run['mode']}", []))[1].extend(row["points"])
 
     for f in (MOUSE_LOGS / "human").glob("*.jsonl"):
@@ -103,20 +104,14 @@ def load_juice_shop():
     return {key: (kind, to_arrays(p)) for key, (kind, p) in points.items()}
 
 
-def test_on_juice_shop(model):
+def unseen_personalities(df, X, y, weight):
+    """Train without one HumanJS personality, then test on it."""
     out = {}
-    for sid, (kind, pts) in load_juice_shop().items():
-        rows = features(*pts)
-        k = out.setdefault(kind, {"sessions": 0, "no_movements": 0, "probs": []})
-        k["sessions"] += 1
-        if rows:
-            k["probs"].append(model.predict_proba(rows)[:, 1].mean())
-        else:
-            k["no_movements"] += 1
-    for k in out.values():
-        probs = np.array(k.pop("probs"))
-        k["called_bot"] = int((probs > 0.5).sum())
-        k["mean_prob"] = round(float(probs.mean()), 3) if len(probs) else None
+    for name in ["careful", "fast", "distracted", "precise"]:
+        test = df.session.str.startswith(f"js-{name}-").to_numpy()
+        model = new_model().fit(X[~test], y[~test], sample_weight=weight[~test])
+        probs = df[test].assign(prob=model.predict_proba(X[test])[:, 1]).groupby("session").prob.mean()
+        out[name] = {"caught": f"{(probs > 0.5).sum()}/{len(probs)}", "probs": probs.round(2).tolist()}
     return out
 
 
@@ -135,16 +130,24 @@ def scores(truth, pred):
 
 
 def main():
-    rows = []
-    for sid, (kind, points) in load_sessions().items():
-        rows += [[sid, kind, *row] for row in features(*points)]
+    rows, no_movements = [], Counter()
+    for sid, (kind, points) in {**load_sessions(), **load_juice_shop()}.items():
+        moves = features(*points)
+        no_movements[kind] += not moves
+        rows += [[sid, kind, *row] for row in moves]
     df = pd.DataFrame(rows, columns=["session", "kind", *FEATURES])
-    df["bot"] = (df.kind != "human").astype(int)
+    df["bot"] = (~df.kind.isin(["human", "js_human"])).astype(int)
+    # one fold per person, not per session
+    df["group"] = df.session.str.replace(r"^(js-human-.+)-user-\d+$", r"\1", regex=True)
+    # Juice Shop has far fewer movements, so weight it to count as much as Iliou
+    js = df.session.str.startswith("js-").to_numpy()
+    weight = np.where(js, (~js).sum() / js.sum(), 1.0)
 
-    X, y, groups = df[FEATURES].to_numpy(), df.bot.to_numpy(), df.session.to_numpy()
+    X, y = df[FEATURES].to_numpy(), df.bot.to_numpy()
     df["prob"] = 0.0
-    for train, test in StratifiedGroupKFold(5, shuffle=True, random_state=0).split(X, y, groups):
-        model = new_model().fit(X[train], y[train])
+    folds = StratifiedGroupKFold(5, shuffle=True, random_state=0)
+    for train, test in folds.split(X, df.kind, df.group):
+        model = new_model().fit(X[train], y[train], sample_weight=weight[train])
         df.loc[test, "prob"] = model.predict_proba(X[test])[:, 1]
 
     per_session = df.groupby("session").agg(kind=("kind", "first"), bot=("bot", "first"), prob=("prob", "mean"))
@@ -152,16 +155,18 @@ def main():
 
     results = {
         "sessions": per_session.kind.value_counts().to_dict(),
+        "no_movements": {k: v for k, v in no_movements.items() if v},
         "movements": df.kind.value_counts().to_dict(),
+        "juice_shop_weight": round(float(weight.max()), 1),
         "per_movement": scores(df.bot, df.prob > 0.5),
         "per_session": scores(per_session.bot, per_session.pred),
-        "bots_caught": per_session[per_session.bot == 1].groupby("kind").pred.mean().round(3).to_dict(),
+        "called_bot": {k: f"{g.pred.sum()}/{len(g)}" for k, g in per_session.groupby("kind")},
+        "unseen_personalities": unseen_personalities(df, X, y, weight),
     }
 
-    model = new_model().fit(X, y)
+    model = new_model().fit(X, y, sample_weight=weight)
     results["importance"] = dict(sorted(zip(FEATURES, model.feature_importances_.round(3).tolist()),
                                         key=lambda kv: -kv[1]))
-    results["juice_shop"] = test_on_juice_shop(model)
     MODEL.parent.mkdir(exist_ok=True)
     joblib.dump(model, MODEL, compress=3)
     RESULTS.write_text(json.dumps(results, indent=2))

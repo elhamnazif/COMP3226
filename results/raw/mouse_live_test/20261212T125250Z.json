@@ -1,0 +1,19 @@
+{
+  "base_url": "http://127.0.0.1:8080",
+  "sessions": [
+    {
+      "session": "user-29",
+      "start": "2026-12-12T12:52:22.958Z",
+      "end": "2026-12-12T12:52:36.291Z",
+      "mode": "straight",
+      "personality": null
+    },
+    {
+      "session": "user-30",
+      "start": "2026-12-12T12:52:36.444Z",
+      "end": "2026-12-12T12:52:50.672Z",
+      "mode": "straight",
+      "personality": null
+    }
+  ]
+}

@@ -76,6 +76,8 @@ results/raw/proxy/<start time>.csv. On top of that:
                      in proxy.py) and saves them to results/raw/mouse/
   telemetry.py       scores 0.8 for sessions that shop while barely moving
                      the mouse (API-only bots, plain Playwright clicks)
+  mouse_model.py     scores each session's mouse movements with the Random
+                     Forest in src/models/
 
 Parts can be switched off for the ablation runs, e.g.
 
@@ -90,8 +92,9 @@ To run it outside Docker against Juice Shop on :3000:
 Mouse model (detection/)
 
 Random Forest trained on the Iliou et al. (2021) Web Bot Detection Dataset
-(https://m4d.iti.gr/web-bot-detection-dataset/, CC BY-NC-SA). The dataset
-isn't in the repo; the first command downloads it to data/.
+(https://m4d.iti.gr/web-bot-detection-dataset/, CC BY-NC-SA) plus our Juice
+Shop sessions: humans in results/raw/mouse/human/, bots from mouse_bot runs.
+The dataset isn't in the repo; the first command downloads it to data/.
 
   uv run python detection/download_data.py
   uv run python detection/train_mouse.py
@@ -171,6 +174,9 @@ multi_session_scalping/20261104T135131.csv - mid-term Table 2
 multi_session_scalping/20261126T142218.csv - re-run, 26 Nov
 checkout_abandonment/attempts-20261124T*.csv - 3 runs, 24 Nov
 direct_api_purchase/20261124T*Z/ - 2 runs, 24 Nov (1 and 10 orders)
+mouse/20261209T040947Z.jsonl - mouse_bot runs used for training
+mouse/human/ - group's manual shopping sessions used for training
+mouse_live_test/ - mouse_bot runs through the proxy with the model on, 12 Dec
 
 MouseReader
 

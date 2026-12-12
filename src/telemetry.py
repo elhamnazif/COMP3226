@@ -2,21 +2,22 @@
 plain Playwright clicks. Missing mouse data counts against the session."""
 
 import re
+import time
 
 SHOPPING = re.compile(r"^/(api/BasketItems|rest/basket/\d+/checkout)", re.IGNORECASE)
 SCORE = 0.8
 # a teleporting bot sends about one point per click
 MIN_POINTS = 20
-# mouse data arrives every 2 s, so a quick first click comes before it
-GRACE = 2
+# mouse data arrives every 2 s, and logging in uploads a guest basket all at once
+GRACE = 3
 
 points_seen = {}
-shopping = {}
+started = {}
 
 
 def on_request(event):
     if event["method"] in ("POST", "PUT", "DELETE") and SHOPPING.match(event["path"]):
-        shopping[event["session"]] = shopping.get(event["session"], 0) + 1
+        started.setdefault(event["session"], time.monotonic())
 
 
 def on_mouse(session, points):
@@ -24,6 +25,7 @@ def on_mouse(session, points):
 
 
 def score(session):
-    if shopping.get(session, 0) >= GRACE and points_seen.get(session, 0) < MIN_POINTS:
+    shopping_for = time.monotonic() - started.get(session, time.monotonic())
+    if shopping_for > GRACE and points_seen.get(session, 0) < MIN_POINTS:
         return SCORE
     return 0.0
