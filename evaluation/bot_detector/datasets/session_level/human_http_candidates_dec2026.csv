@@ -1,8 +1,8 @@
 session_id,label,group_id,capture_type,recorded_rows,product_browse_count,cart_view_count,cart_add_count,cart_remove_count,cart_update_count,checkout_submit_count
-20261210T120633Z/user-25,0,human_mouse_20261210,proxy_http,644,4,37,5,0,0,1
-20261210T120633Z/user-27,0,human_mouse_20261210,proxy_http,215,2,14,5,1,0,0
-20261210T120633Z/user-28,0,human_mouse_20261210,proxy_http,118,2,10,4,0,0,0
-20261210T120633Z/user-29,0,human_mouse_20261210,proxy_http,218,4,21,5,0,0,1
-20261211T020756Z/user-25,0,human_mouse_20261211,proxy_http,120,2,12,6,0,0,0
-20261211T020756Z/user-26,0,human_mouse_20261211,proxy_http,43,1,10,4,0,0,0
-20261211T020756Z/user-27,0,human_mouse_20261211,proxy_http,104,1,29,9,0,6,0
+20261210T120633Z/user-25,0,human_mouse_20261210,proxy_http,47,4,37,5,0,0,1
+20261210T120633Z/user-27,0,human_mouse_20261210,proxy_http,22,2,14,5,1,0,0
+20261210T120633Z/user-28,0,human_mouse_20261210,proxy_http,16,2,10,4,0,0,0
+20261210T120633Z/user-29,0,human_mouse_20261210,proxy_http,31,4,21,5,0,0,1
+20261211T020756Z/user-25,0,human_mouse_20261211,proxy_http,20,2,12,6,0,0,0
+20261211T020756Z/user-26,0,human_mouse_20261211,proxy_http,15,1,10,4,0,0,0
+20261211T020756Z/user-27,0,human_mouse_20261211,proxy_http,45,1,29,9,0,6,0
