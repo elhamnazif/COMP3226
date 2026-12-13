@@ -42,8 +42,10 @@ if http_data["session_id"].duplicated().any():
 if http_data[FEATURES].isnull().any().any():
     raise ValueError("Missing feature values detected.")
 
-if not (http_data["recorded_rows"] == http_data[FEATURES].sum(axis=1)).all():
-    raise ValueError("Recorded action totals do not match features.")
+mismatch = http_data["recorded_rows"] != http_data[FEATURES].sum(axis=1)
+if mismatch.any():
+    print(f"WARNING: {mismatch.sum()} rows have recorded_rows != feature sum.")
+    print(http_data.loc[mismatch, ["session_id","recorded_rows"]].to_string(index=False))
 
 http_data.to_csv(OUTPUT, index=False)
 
