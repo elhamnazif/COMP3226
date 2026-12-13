@@ -170,30 +170,5 @@ def main():
     }, open(BASE / "models/request_rf_improved_meta.json", "w"), indent=2)
     print("\nSaved models/request_rf_improved.joblib + meta")
 
-# ==================================================
-# Save the deployable production model (ablation + threshold 0.80)
-# ==================================================
-# The ablation model excludes the out-of-distribution 084949Z run.
-# See REPORT.md §5.4 for the rationale (FPR 0.022 vs 0.197 at 0.80 threshold).
-import joblib as _joblib
-
-PRODUCTION_FEATURES = [c for c in df.columns
-                       if c not in ("session_id", "arrival_seq", "timestamp_utc",
-                                    "action", "route", "label", "group_id", "split",
-                                    "is_human", "recorded_rows", "capture_type")]
-
-_prod_model = RandomForestClassifier(
-    n_estimators=200, max_depth=7, min_samples_leaf=5, min_samples_split=2,
-    max_features=None, class_weight='balanced', random_state=42,
-).fit(X, y)
-
-_joblib.dump(
-    {'model': _prod_model, 'features': PRODUCTION_FEATURES, 'threshold': 0.80},
-    BASE / 'models' / 'request_rf_production.joblib',
-)
-print(f"\nSaved models/request_rf_production.joblib "
-      f"({len(PRODUCTION_FEATURES)} features, threshold=0.80)")
-print(f"  Eval: nested accuracy 0.949, F1 0.878, FPR 0.022, AUC 0.974")
-
 if __name__ == "__main__":
     main()
