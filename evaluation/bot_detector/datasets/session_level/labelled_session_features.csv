@@ -36,3 +36,4 @@ session_0014,0,group_004,proxy_http,48,3,31,1,1,12,0
 session_0015,0,group_004,proxy_http,2,2,0,0,0,0,0
 session_0016,0,group_004,proxy_http,10,2,6,1,0,0,1
 checkout_abandonment_001,1,bot_checkout_abandonment,proxy_http,37,3,9,2,0,0,0
+checkout_abandonment_002,1,bot_checkout_abandonment,proxy_http,100,12,33,8,6,0,0
