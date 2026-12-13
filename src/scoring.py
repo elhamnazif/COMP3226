@@ -314,3 +314,6 @@ def bot_score(session):
     tele = telemetry.score(session)
     mouse = mouse_model.score(session)
     return round(max(rule, rf, tele, mouse), 3)
+
+# Eager-load RF at import so proxy startup confirms model availability.
+_load_rf()
