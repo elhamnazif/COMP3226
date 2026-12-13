@@ -1,0 +1,31 @@
+{
+  "promotionalAmount": "0",
+  "paymentId": null,
+  "addressId": null,
+  "orderId": "c54a-6a27ced9c60cfa99",
+  "delivered": false,
+  "email": "*p*-b*y*r-b2b46*001*bf69d3@*x*mpl*.c*m",
+  "totalPrice": 103.97999999999999,
+  "products": [
+    {
+      "quantity": 1,
+      "id": 26,
+      "name": "OWASP Juice Shop Logo (3D-printed)",
+      "price": 99.99,
+      "total": 99.99,
+      "bonus": 10
+    },
+    {
+      "quantity": 1,
+      "id": 55,
+      "name": "Sea Buckthorn Juice (500ml)",
+      "price": 3.99,
+      "total": 3.99,
+      "bonus": 0
+    }
+  ],
+  "bonus": 10,
+  "deliveryPrice": 0,
+  "eta": "5",
+  "_id": "Mif7rmQAPspBSZRF9"
+}

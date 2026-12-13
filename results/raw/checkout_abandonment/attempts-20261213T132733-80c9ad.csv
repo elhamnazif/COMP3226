@@ -1,0 +1,5 @@
+utc,attempt,test_account,cart_quantity,checkout_url,result,elapsed_seconds,detail
+2026-12-13T13:27:35.821223+00:00,1,abandonment-20261213t132733-80c9ad@example.com,2,http://127.0.0.1:8080/#/address/select,ABANDONED_AT_ADDRESS_SELECTION,2.938,
+2026-12-13T13:27:40.757632+00:00,2,abandonment-20261213t132733-80c9ad@example.com,2,http://127.0.0.1:8080/#/address/select,ABANDONED_AT_ADDRESS_SELECTION,8.875,
+2026-12-13T13:27:51.635114+00:00,3,abandonment-20261213t132733-80c9ad@example.com,2,http://127.0.0.1:8080/#/address/select,ABANDONED_AT_ADDRESS_SELECTION,15.985,
+2026-12-13T13:28:09.652375+00:00,4,abandonment-20261213t132733-80c9ad@example.com,2,http://127.0.0.1:8080/#/address/select,ABANDONED_AT_ADDRESS_SELECTION,15.969,

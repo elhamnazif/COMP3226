@@ -1,0 +1,6 @@
+session_id,label,group_id,split
+bot_direct_api_20261124T084706Z,1,direct_api_20261124T084706Z,train
+bot_direct_api_20261124T084949Z,1,direct_api_20261124T084949Z,train
+bot_direct_api_20261213T150234Z-efef52,1,direct_api_20261213T150234Z-efef52,train
+bot_direct_api_20261213T150525Z-d08730,1,direct_api_20261213T150525Z-d08730,train
+bot_direct_api_20261213T151040Z-7c5122,1,direct_api_20261213T151040Z-7c5122,train

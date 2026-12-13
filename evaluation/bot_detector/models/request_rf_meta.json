@@ -1,0 +1,11 @@
+{
+  "pooled_precision": 0.8059701492537313,
+  "pooled_recall": 0.48214285714285715,
+  "pooled_f1": 0.6033519553072626,
+  "pooled_fpr": 0.07103825136612021,
+  "pooled_auc": 0.7055523028883685,
+  "human_accuracy": 0.9289617486338798,
+  "n_human": 183,
+  "n_bot": 112,
+  "n_groups": 9
+}

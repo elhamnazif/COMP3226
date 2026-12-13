@@ -1,0 +1,31 @@
+{
+  "promotionalAmount": "0",
+  "paymentId": null,
+  "addressId": null,
+  "orderId": "3a38-36f32ccc5d872c2c",
+  "delivered": false,
+  "email": "*p*-b*y*r-9550395095758241@*x*mpl*.c*m",
+  "totalPrice": 122.47999999999999,
+  "products": [
+    {
+      "quantity": 1,
+      "id": 8,
+      "name": "OWASP Juice Shop CTF Girlie-Shirt",
+      "price": 22.49,
+      "total": 22.49,
+      "bonus": 2
+    },
+    {
+      "quantity": 1,
+      "id": 26,
+      "name": "OWASP Juice Shop Logo (3D-printed)",
+      "price": 99.99,
+      "total": 99.99,
+      "bonus": 10
+    }
+  ],
+  "bonus": 12,
+  "deliveryPrice": 0,
+  "eta": "5",
+  "_id": "cXEdQEwNhYgwYRrP5"
+}
