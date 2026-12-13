@@ -58,6 +58,8 @@ INJECTED_HTML = r"""
     var widgetContainer = null;
     var currentToken = null;
     var pendingCheckout = null;
+    var required = false;
+    var tokenWaiters = [];
 
     var xhrRequests = new WeakMap();
 
@@ -105,6 +107,7 @@ INJECTED_HTML = r"""
 
         if (
             (!token || typeof token !== "string") &&
+            required &&
             window.turnstile
         ) {
             try {
@@ -191,6 +194,10 @@ INJECTED_HTML = r"""
         if (pendingCheckout) {
             sendPendingCheckout(token);
         }
+
+        tokenWaiters.splice(0).forEach(function (resolve) {
+            resolve(token);
+        });
     };
 
     window.__checkoutTurnstileExpired = function () {
@@ -234,13 +241,14 @@ INJECTED_HTML = r"""
             widgetId = null;
             currentToken = null;
             pendingCheckout = null;
+            required = false;
 
             return;
         }
 
         var button = document.querySelector("#checkoutButton");
 
-        if (!button || !siteKey || !window.turnstile) {
+        if (!required || !button || !siteKey || !window.turnstile) {
             return;
         }
 
@@ -360,6 +368,26 @@ INJECTED_HTML = r"""
         ensureWidget();
     }
 
+    function askForCaptcha() {
+        required = true;
+        ensureWidget();
+        showMessage("Please complete the security check above to continue.");
+    }
+
+    function withToken(input, init, token) {
+        var headers = new Headers(input instanceof Request ? input.headers : undefined);
+
+        if (init && init.headers) {
+            new Headers(init.headers).forEach(function (value, key) {
+                headers.set(key, value);
+            });
+        }
+
+        headers.set("X-Turnstile-Token", token);
+
+        return Object.assign({}, init || {}, { headers: headers });
+    }
+
     // XHR interception retained for applications using XMLHttpRequest.
     XMLHttpRequest.prototype.open = function (method, url) {
         xhrRequests.set(this, {
@@ -381,6 +409,16 @@ INJECTED_HTML = r"""
         );
 
         if (!isCheckout) {
+            return originalSend.apply(xhr, arguments);
+        }
+
+        if (!required) {
+            xhr.addEventListener("load", function () {
+                if (xhr.status === 403 && /captcha_required/.test(xhr.responseText)) {
+                    askForCaptcha();
+                }
+            });
+
             return originalSend.apply(xhr, arguments);
         }
 
@@ -476,81 +514,33 @@ INJECTED_HTML = r"""
                 }
             );
 
+            var self = this;
+            // a Request body can only be read once, keep a copy for the resend
+            var retry = input instanceof Request ? input.clone() : input;
             var token = getTurnstileToken();
 
-            if (!token) {
-                showMessage(
-                    "Please complete the security check before checkout."
-                );
+            var first = token
+                ? originalFetch.call(this, input, withToken(input, init, token))
+                : originalFetch.apply(this, arguments);
 
-                console.error(
-                    "Checkout stopped: Turnstile token is missing."
-                );
+            return first.then(function (response) {
+                if (response.status !== 403) return response;
 
-                return Promise.reject(
-                    new Error("Turnstile verification required.")
-                );
-            }
+                return response.clone().json().then(function (data) {
+                    if (!data || !data.captcha_required) return response;
 
-            try {
-                // Preserve headers already present on a Request object.
-                var headers = new Headers(
-                    input instanceof Request
-                        ? input.headers
-                        : undefined
-                );
+                    askForCaptcha();
 
-                // Preserve headers supplied in fetch options.
-                if (init && init.headers) {
-                    new Headers(init.headers).forEach(
-                        function (value, key) {
-                            headers.set(key, value);
-                        }
-                    );
-                }
-
-                // Add the token for the proxy to verify.
-                headers.set(
-                    "X-Turnstile-Token",
-                    token
-                );
-
-                var updatedInit = Object.assign(
-                    {},
-                    init || {},
-                    {
-                        headers: headers
-                    }
-                );
-
-                console.log(
-                    "Turnstile: fetch checkout header attached.",
-                    {
-                        tokenPresent: true,
-                        tokenLength: token.length
-                    }
-                );
-
-                currentToken = null;
-
-                return originalFetch.call(
-                    this,
-                    input,
-                    updatedInit
-                );
-
-            } catch (error) {
-                console.error(
-                    "Unable to attach Turnstile fetch header:",
-                    error
-                );
-
-                showMessage(
-                    "Unable to attach security verification."
-                );
-
-                return Promise.reject(error);
-            }
+                    return new Promise(function (resolve) {
+                        tokenWaiters.push(resolve);
+                    }).then(function (token) {
+                        currentToken = null;
+                        return originalFetch.call(self, retry, withToken(retry, init, token));
+                    });
+                }, function () {
+                    return response;
+                });
+            });
         };
     })();
 
@@ -906,6 +896,9 @@ async def handle(request):
     if (
         config.CAPTCHA
         and checkout_guard.is_checkout(request)
+        and score >= config.CAPTCHA_AT
+        # scores this high get blocked below, no point asking for a CAPTCHA first
+        and not (config.BLOCK and score >= config.BLOCK_AT)
     ):
         token = request.headers.get(
             "X-Turnstile-Token",
@@ -926,27 +919,16 @@ async def handle(request):
 
         if not captcha_verified:
             resp = web.json_response(
-                {"error": "Invalid or missing CAPTCHA token"},
+                {"error": "Invalid or missing CAPTCHA token", "captcha_required": True},
                 status=403,
             )
 
-            action = "captcha_failed"
-
-        elif (
-            config.BLOCK
-            and score >= config.BLOCK_AT
-            and is_protected_write(request)
-        ):
-            resp = web.json_response(
-                {
-                    "error": "Request blocked due to suspicious activity"
-                },
-                status=403,
-            )
-
-            action = "blocked"
+            # a missing token is the challenge being issued, only a bad one counts against the session
+            action = "captcha_failed" if token else "captcha_required"
 
         else:
+            limiter.reset(session)
+
             if (
                 config.RATE_LIMIT
                 and request.path.startswith(("/api/", "/rest/"))

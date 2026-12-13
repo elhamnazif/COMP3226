@@ -1,12 +1,8 @@
-"""Flags sessions that shop with (almost) no mouse movement: API-only bots and
-plain Playwright clicks. Missing mouse data counts against the session."""
-
 import re
 import time
 
 SHOPPING = re.compile(r"^/(api/BasketItems|rest/basket/\d+/checkout)", re.IGNORECASE)
 SCORE = 0.8
-# a teleporting bot sends about one point per click
 MIN_POINTS = 20
 # mouse data arrives every 2 s, and logging in uploads a guest basket all at once
 GRACE = 3

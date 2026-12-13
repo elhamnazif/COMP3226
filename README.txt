@@ -66,11 +66,11 @@ results/raw/proxy/<start time>.csv. On top of that:
   checkout_guard.py  one checkout per basket at a time, and re-checks stock
                      before a checkout goes through
   limiter.py         token bucket per session, slower for higher bot scores
-  captcha.py         sessions scoring 0.7+ get a challenge; passing it reset
-                     their rate limit
-  scoring.py         where the detection plugs in. bot_score() returns 0 for
-                     now, so CAPTCHA and blocking (0.9+, checkout only) never
-                     trigger yet
+  captcha.py         checks Cloudflare Turnstile tokens. Checkouts scoring
+                     0.7+ get a challenge; passing it resets the rate limit.
+                     Writes scoring 0.9+ are blocked
+  scoring.py         bot_score() is the highest of the rule score,
+                     telemetry.py and mouse_model.py
   config.py          thresholds and rates
   mouse.py           receives mouse positions from every page (MouseReader
                      in proxy.py) and saves them to results/raw/mouse/

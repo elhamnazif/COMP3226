@@ -1,5 +1,3 @@
-// Shops through the proxy so it records bot mouse data. See README.
-
 import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
@@ -118,7 +116,6 @@ async function shop(browser, mode, personality) {
   await mouse.pause();
   await mouse.click(page.locator("#checkoutButton"));
   await mouse.pause();
-  // last mouse batch
   await sleep(2500);
 
   await context.close();

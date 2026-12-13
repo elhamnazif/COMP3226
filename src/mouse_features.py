@@ -1,5 +1,3 @@
-"""Mouse movement features, used by training and the proxy."""
-
 import numpy as np
 
 PAUSE = 0.3

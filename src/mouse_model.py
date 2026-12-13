@@ -1,6 +1,3 @@
-"""Scores each session's mouse movements with the Random Forest from
-detection/train_mouse.py. The score is the mean bot probability of its movements."""
-
 from pathlib import Path
 
 import joblib
@@ -9,7 +6,6 @@ import numpy as np
 from mouse_features import features
 
 MODEL = Path(__file__).parent / "models" / "mouse_rf.joblib"
-# fewer movements than this are too noisy to judge
 MIN_MOVES = 3
 KEEP = 5000
 

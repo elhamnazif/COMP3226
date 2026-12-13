@@ -1,5 +1,3 @@
-"""Mouse Random Forest on Iliou et al. (2021) plus our Juice Shop sessions."""
-
 import json
 import re
 import sys
@@ -105,7 +103,6 @@ def load_juice_shop():
 
 
 def unseen_personalities(df, X, y, weight):
-    """Train without one HumanJS personality, then test on it."""
     out = {}
     for name in ["careful", "fast", "distracted", "precise"]:
         test = df.session.str.startswith(f"js-{name}-").to_numpy()
