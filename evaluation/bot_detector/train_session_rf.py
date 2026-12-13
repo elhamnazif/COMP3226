@@ -75,33 +75,13 @@ required_columns = {
     *FEATURE_COLUMNS,
 }
 
-candidate_files = []
 
-for csv_file in DATASET_DIR.glob("*.csv"):
-    try:
-        columns = set(pd.read_csv(csv_file, nrows=0).columns)
+DATA_FILE = DATASET_DIR / "labelled_session_features.csv"
 
-        if required_columns.issubset(columns):
-            candidate_files.append(csv_file)
-
-    except Exception as error:
-        print(f"Skipping {csv_file.name}: {error}")
-
-if len(candidate_files) == 0:
+if not DATA_FILE.exists():
     raise FileNotFoundError(
-        "No labelled session CSV containing all required "
-        f"columns was found in {DATASET_DIR}"
+        f"Labelled dataset not found: {DATA_FILE}"
     )
-
-if len(candidate_files) > 1:
-    filenames = [file.name for file in candidate_files]
-    raise RuntimeError(
-        "More than one matching CSV was found. "
-        "Please select the labelled dataset explicitly:\n"
-        + "\n".join(filenames)
-    )
-
-DATA_FILE = candidate_files[0]
 
 print(f"\nDataset: {DATA_FILE.name}")
 
