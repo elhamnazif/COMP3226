@@ -16,7 +16,6 @@ from sklearn.metrics import accuracy_score, f1_score, confusion_matrix
 BASE = Path(__file__).resolve().parent
 h = pd.read_csv(BASE / "datasets/request_level/request_features_labelled.csv")
 b = pd.read_csv(BASE / "datasets/request_level/bot_request_features_labelled.csv")
-b = b[~b.group_id.str.contains("084949")]
 
 eps = 1.0
 for df in [h, b]:
@@ -42,9 +41,9 @@ FEATS = F + extra
 X, y, g = df[FEATS].fillna(0).values, df.label.values, df.group_id.values
 
 def rf():
-    return RandomForestClassifier(n_estimators=200, max_depth=7, min_samples_leaf=5,
-                                  min_samples_split=2, max_features=None,
-                                  class_weight='balanced', random_state=42)
+    return RandomForestClassifier(n_estimators=100, max_depth=5, min_samples_leaf=4,
+                                  min_samples_split=10, max_features=None,
+                                  class_weight='balanced_subsample', random_state=42)
 
 logo = LeaveOneGroupOut()
 
