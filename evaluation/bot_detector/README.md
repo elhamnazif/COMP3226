@@ -413,6 +413,15 @@ detection.
    runtime (16 outer folds × 8 trials ≈ 800 RF fits ≈ 15–20 min). A fully
    exhaustive search remains future work.
 
+10. **Cross-account correlation not implemented.** The RF scores each
+    account/session independently and cannot link multiple accounts to
+    the same bot source. Running multi_session_scalping_bot.py through
+    the proxy produces 3 separate `user-XX` sessions (one per account),
+    each scored independently with max_score 0.80. A production system
+    would need a cross-session signal (IP clustering, timing correlation,
+    account-creation velocity) to detect that these are the same bot.
+    This is out of scope for the current per-request model.
+
 ---
 
 ## 6. Deployment
