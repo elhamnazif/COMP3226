@@ -8,6 +8,7 @@ import time
 from testbed import add_base_url_argument, register_account
 
 PRODUCT_IDS = [20, 33, 45]
+ROUNDS = 5
 DELAY = 0.10
 
 
@@ -35,38 +36,61 @@ def main():
 
         auth = r.json()["authentication"]
         basket_id = auth["bid"]
-        session.headers.update({
-            "Authorization": f"Bearer {auth['token']}"
-        })
+        session.headers.update({"Authorization": f"Bearer {auth['token']}"})
 
-        print(f"[+] Logged in. Basket: {basket_id}")
+        print(f"[+] Login successful. Basket: {basket_id}")
 
-        print("[4] Generating valid cart activity...")
-        successful = 0
+        print("[4] Generating repeated valid cart activity...")
 
-        # Add each product only once to avoid stock/duplicate errors.
-        for product_id in PRODUCT_IDS:
-            r = session.post(
-                f"{base}/api/BasketItems",
-                json={
-                    "ProductId": product_id,
-                    "BasketId": str(basket_id),
-                    "quantity": 1
-                },
-                timeout=5
-            )
-            print(f"Product {product_id}: HTTP {r.status_code}")
+        for round_no in range(1, ROUNDS + 1):
+            print(f"\nRound {round_no}")
+            items = {}
 
-            if r.status_code not in (200, 201):
-                print("[!] Stopping: cart request was unsuccessful.")
-                return
+            for product_id in PRODUCT_IDS:
+                r = session.post(
+                    f"{base}/api/BasketItems",
+                    json={
+                        "ProductId": product_id,
+                        "BasketId": str(basket_id),
+                        "quantity": 1
+                    },
+                    timeout=5
+                )
+                print(f"Add {product_id}: HTTP {r.status_code}")
 
-            successful += 1
-            time.sleep(DELAY)
+                if r.status_code not in (200, 201):
+                    print("[!] Stopping after unsuccessful addition.")
+                    return
 
-        print(f"[+] Successful additions: {successful}")
+                items[product_id] = r.json()["data"]["id"]
+                time.sleep(DELAY)
 
-        print("[5] Attempting checkout without CAPTCHA token...")
+            item_id = items[20]
+
+            for quantity, label in [(2, "Increase"), (1, "Decrease")]:
+                r = session.put(
+                    f"{base}/api/BasketItems/{item_id}",
+                    json={"quantity": quantity},
+                    timeout=5
+                )
+                print(f"{label} quantity: HTTP {r.status_code}")
+                if r.status_code != 200:
+                    print("[!] Stopping after unsuccessful update.")
+                    return
+                time.sleep(DELAY)
+
+            for product_id, item_id in items.items():
+                r = session.delete(
+                    f"{base}/api/BasketItems/{item_id}",
+                    timeout=5
+                )
+                print(f"Remove {product_id}: HTTP {r.status_code}")
+                if r.status_code != 200:
+                    print("[!] Stopping after unsuccessful removal.")
+                    return
+                time.sleep(DELAY)
+
+        print("\n[5] Attempting checkout WITHOUT CAPTCHA token...")
         r = session.post(
             f"{base}/rest/basket/{basket_id}/checkout",
             json={},
@@ -78,14 +102,14 @@ def main():
         print(f"Response: {r.text[:1000]}")
 
         if r.status_code == 403:
-            print("[!] Check proxy logs for captcha_required or blocked.")
+            print("[!] Inspect proxy logs: captcha_required or blocked?")
         elif r.status_code == 200:
-            print("[!] Checkout passed; CAPTCHA was not triggered.")
+            print("[!] CAPTCHA was not triggered.")
         elif r.status_code == 429:
             print("[!] Rate limiter rejected checkout.")
 
-    except requests.RequestException as e:
-        print(f"[!] Request error: {e}")
+    except (requests.RequestException, KeyError, ValueError) as e:
+        print(f"[!] Test error: {e}")
 
     finally:
         session.close()
