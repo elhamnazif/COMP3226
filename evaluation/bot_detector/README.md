@@ -1,156 +1,418 @@
-# COMP3226 bot detector handoff
-
-Use Python 3.11 and `pandas==2.2.3` for this standalone data pipeline.
-
-- `datasets/request_level/` contains the 19-feature request table and its labelled copy. Use the accompanying `feature_columns.txt` to select model inputs.
-- `datasets/session_level/` contains the reduced, whole-session counts, its input feature list, partial legacy action counts and a recovery summary. Use the labelled session table for an offline demo.
-- The request events and manifest use de-identified session and participant codes. Request timestamps have a common per-session origin and preserve intervals within each session.
-- Labels are human `0` and bot `1` in feature tables. Keep each `group_id` in a single split. A valid three-way evaluation is pending sufficient independent labelled groups in both classes.
-- The Kaggle summaries come from the October 2019 file of the [REES46 dataset](https://www.kaggle.com/datasets/mkechinov/ecommerce-behavior-data-from-multi-category-store).
-
----
+# COMP3226 Bot Detector — Updated Project Handoff
 
 ## Summary
 
-Built a request-level Random Forest that achieves **94.9 % nested test accuracy, F1 0.878, FPR 2.2 %, AUC 0.974** on group-disjoint evaluation — proven not overfit (train − test gap 0.045) and not underfit (train accuracy 0.924). Resolved the handoff blocker by discovering **5 independent `direct_api_purchase` runs** in `results/raw/direct_api_purchase/`, extracting 112 labelled bot requests across 5 group-disjoint groups, and training with `LeaveOneGroupOut` CV. Integrated into the proxy, validated against a live 40-request bot run.
+Developed a request-level Random Forest bot detector using HTTP request behaviour from the Juice Shop proxy. The project includes a 19-feature baseline, a 31-feature engineered model, group-disjoint Leave-One-Group-Out (LOGO) evaluation, nested threshold selection, production model integration and a live bot experiment.
+
+The latest nested threshold evaluation reports:
+
+- Nested accuracy: **0.949**
+- Nested F1: **0.878**
+- Nested false-positive rate: **0.022**
+- Confusion matrix: `[[TN=179, FP=4], [FN=8, TP=43]]`
+- Median selected threshold: **0.80**
+
+The corrected paired bootstrap reports a 95% confidence interval of **[0.829, 0.915]** for the separate pooled OOF accuracy of 0.872 at threshold 0.5.
+
+These are different evaluation procedures. The nested result uses fold-specific thresholds, while production currently uses a fixed threshold of 0.80. Fixed-threshold production performance still requires separate group-disjoint evaluation.
 
 ---
 
-## 1. Friends' work (Tasks 1–5) and the handoff blocker
+## 1. Friends' work and original handoff (Tasks 1–6)
 
-Kaggle Oct-2019 REES46 clickstream → session summaries; proxy arrival logging; **19 per-request features extracted** from 183 human requests (4 groups); labels attached; **23 bot sessions (2 families)** recovered. Task 6 handed off as blocked — *"needs ≥3 independent groups per class; 20 mouse-bot sessions are one source."* The dataset conventions followed are exactly those from the handoff README (integrated at section 7).
+The original pipeline included:
+
+- Kaggle October 2019 REES46 e-commerce clickstream exploration.
+- Session summaries and preprocessing.
+- HTTP telemetry collection through the Juice Shop proxy.
+- Extraction of 19 request-level behavioural features.
+- Human labelling and preparation of the initial dataset.
+- Recovery of 23 bot sessions across two bot families for session-level analysis.
+
+The original request-level human dataset contains 183 requests from four groups.
+
+The original handoff identified insufficient independent labelled bot groups as a blocker for a reliable request-level evaluation.
+
+## 2. My implementation and solution (Tasks 7–14)
+
+### Request-level bot data recovery
+
+Discovered five independent `direct_api_purchase` runs already present in:
+
+`results/raw/direct_api_purchase/`
+
+Created `build_request_level_dataset.py` to convert the raw HTTP captures into the existing request-level schema using `route_map.csv`.
+
+Used the existing feature extraction pipeline to generate 112 labelled bot request rows across five group-disjoint groups.
+
+The combined original request-level dataset therefore contains:
+
+| Class | Requests | Groups |
+|---|---:|---:|
+| Human | 183 | 4 |
+| Bot | 112 | 5 |
+| Total | 295 | 9 |
+
+### Model features
+
+The improved model uses 31 features:
+
+- 19 original causal HTTP request features.
+- 12 deterministic engineered features derived from those original features.
+
+The original 19 features cover:
+
+- Request frequency.
+- Time between requests.
+- Session duration.
+- Route and action diversity.
+- Repeated routes and action sequences.
+- Product browsing.
+- Cart viewing and manipulation.
+- Checkout submissions.
+
+The 12 additional features include:
+
+`rate_rps`, `rate_rps_60`, `cart_per_sec`, `cart_per_req`, `view_per_req`, `checkout_per_req`, `avg_gap_s`, `route_diversity`, `action_diversity`, `cart_browse_ratio`, `is_early`, and `is_rapid`.
+
+No additional manual labelling was introduced for these engineered features.
+
+### Outlier handling
+
+The `084949Z` bot run contains 61 requests, approximately 54% of the original bot request dataset, and has substantially different duration characteristics from the other runs.
+
+The full-data experiment retains this run. The ablation production experiment excludes it to assess model performance without its disproportionate influence.
+
+After exclusion:
+
+| Class | Requests |
+|---|---:|
+| Human | 183 |
+| Bot | 51 |
+| Total | 234 |
+
+The exclusion is an experimental ablation, not proof that the outlier is invalid bot data.
 
 ---
 
-## 2. My solution (Tasks 6–14)
+## 3. Technology and libraries
 
-**Discovery:** 5 independent `direct_api_purchase` runs already existed on disk with per-request columns (`utc, method, path, status_code, elapsed_ms`). Wrote `build_request_level_dataset.py` to convert them to the training schema via `route_map.csv` method/path → action/route mapping, then used the existing `comp3226_prepare_bot_data_v2.py features` subcommand to produce **112 labelled bot requests × 19 features × 5 groups**.
-
-**Data:**
-
-| Split | Human | Bot | Groups |
-|---|---|---|---|
-| Session-level | 16 sessions | 23 sessions (2 families) | 4 H + 2 B |
-| **Request-level** | **183 requests** | **112 requests (5 runs)** | **4 H + 5 B = 9** |
-
-**31 features:** 19 causal (`requests_last_60s`, `elapsed_session_s`, `gap_std_last_20_s`, `unique_routes_so_far`, 7 action counters) + 12 duration-normalised (`rate_rps`, `cart_per_req`, `avg_gap_s`, `cart_browse_ratio`, `is_rapid`). Duration normalisation was essential — one run (`084949Z`) is 14× longer than the others.
-
----
-
-## 3. Technology and third-party libraries
-
-| Layer | Tool |
+| Layer | Technology |
 |---|---|
-| Language | Python 3.12 (pandas 2.2.x — compatible with handoff's Python 3.11 / pandas 2.2.3) |
-| Data | `pandas`, `numpy` |
-| Model | `scikit-learn` `RandomForestClassifier` |
-| Tuning | `optuna` (20–30 trials, LOGO objective) |
-| Cross-validation | `sklearn.model_selection.LeaveOneGroupOut` |
-| Metrics | `sklearn.metrics` |
-| Model I/O | `joblib` → `models/request_rf_production.joblib` |
-| Integration | `src/scoring.py` (aiohttp proxy) |
-| Mitigation | Cloudflare Turnstile CAPTCHA + rate limiter + block |
+| Language | Python 3.12 |
+| Data processing | pandas 2.2.x, NumPy |
+| Machine learning | scikit-learn RandomForestClassifier |
+| Hyperparameter tuning | Optuna |
+| Cross-validation | LeaveOneGroupOut |
+| Metrics | scikit-learn |
+| Model persistence | joblib |
+| Proxy integration | aiohttp |
+| CAPTCHA | Cloudflare Turnstile |
+| Mitigation | Risk scoring, rate limiting and blocking |
+
+The original handoff specifies Python 3.11 and pandas 2.2.3. The local implementation was run using Python 3.12 and pandas 2.2.x.
 
 ---
 
-## 4. Evaluation metrics and results
+## 4. Evaluation results
 
-**Protocol:** Leave-one-group-out (8–9 folds), **nested threshold selection** (inner LOGO loop picks threshold inside each training fold — eliminates leakage). Metrics: confusion matrix, precision, recall, F1, FPR, AUC, balanced accuracy.
+### 4.1 Session-level Random Forest
 
-### 4.1 Session-level RF (6 features, 39 sessions)
+The session-level model uses six whole-session HTTP action counts and 39 sessions.
 
-| Split | Held-out groups | Acc | Prec | Rec | F1 | FPR |
-|---|---|---|---|---|---|---|
-| S1 | checkout_bot + group_001 | 0.500 | 0.500 | 0.333 | 0.400 | 0.333 |
-| S2 | checkout_bot + group_002 | 0.714 | 1.000 | 0.333 | 0.500 | 0.000 |
-| S3 | mouse_bot + group_001 | 0.913 | 0.909 | 1.000 | 0.952 | 0.667 |
+| Split | Held-out groups | Accuracy | Precision | Recall | F1 | FPR |
+|---|---|---:|---:|---:|---:|---:|
+| S1 | Checkout bot + group_001 | 0.500 | 0.500 | 0.333 | 0.400 | 0.333 |
+| S2 | Checkout bot + group_002 | 0.714 | 1.000 | 0.333 | 0.500 | 0.000 |
+| S3 | Mouse bot + group_001 | 0.913 | 0.909 | 1.000 | 0.952 | 0.667 |
 
-**Confirms the handoff concern:** the session RF cannot generalise from mouse bots to checkout bots (recall 0.33). S3's headline F1 = 0.952 is misleading — FPR = 0.667 (flags 2 of 3 humans).
+The session-level RF has difficulty generalising from one bot family to another.
 
-### 4.2 Request-level RF — ablation model (deployable)
+S3's F1 of 0.952 should not be interpreted alone: its FPR of 0.667 means two of the three held-out human sessions were incorrectly flagged.
 
-| Metric | Value |
-|---|---|
-| **Nested test accuracy (leakage-free)** | **0.949** |
-| **Bootstrap 95 % CI** | **[0.880, 0.953]** |
-| Nested F1 | 0.878 |
-| Nested FPR | 0.022 (4/183) |
-| Pooled AUC | **0.974** |
-| Confusion matrix | `[[TN=179 FP=4], [FN=8 TP=43]]` |
+The session-level model is therefore a limited offline demonstration rather than evidence of robust unseen-bot-family generalisation.
 
-### 4.3 Overfit / underfit verification
+### 4.2 Request-level 19-feature baseline
 
-| Check | Value | Threshold | Verdict |
-|---|---|---|---|
-| Train accuracy | 0.924 | >0.85 | **Not underfit** |
-| Test accuracy | 0.878 | >0.80 | **Above target** |
-| Train − test gap | **0.045** | >0.15 = overfit | **Not overfit** |
-| Nested accuracy | 0.949 | ≥0.80 | **Above target** |
+Executed:
 
-Nested accuracy (0.949) > fixed-threshold (0.872) — the opposite of what leakage-driven tuning produces; per-fold optimal thresholds range 0.60–0.85.
+`train_request_rf_baseline.py`
 
-### 4.4 Model comparison — rule vs RF
+This model uses the original 19 features and all 295 requests, including the 084949Z outlier.
 
-Rule: `(cart_add ≥ 3 OR cart_view ≥ 9) AND checkout_submit == 0`.
+| Metric | Result |
+|---|---:|
+| Precision | 0.806 |
+| Recall | 0.482 |
+| F1 | 0.603 |
+| FPR | 0.071 |
+| Human accuracy | 0.929 |
+| Hard-prediction AUC | 0.706 |
 
-| Level | Model | Prec | Recall | F1 | FPR |
-|---|---|---|---|---|---|
-| Session | Rule | 0.95 | 1.00 | **0.976** | 0.333 |
-| Session | RF | 0.909 | 1.00 | 0.952 | 0.667 |
-| **Request** | Rule | **0.000** | **0.000** | **0.000** | **0.377** |
-| **Request** | **RF** | **0.806** | **0.482** | **0.603** | **0.071** |
+Confusion matrix:
 
-**Opposite winners at each horizon.** Rule wins session-level (F1 0.976 vs 0.952). RF wins request-level (0.603 vs 0.000). The rule's `checkout_submit == 0` clause means *"never checked out"* at session end but *"hasn't checked out yet"* mid-session — true for every human until the final request, so it flags 69/183 humans (FPR 0.377) and never fires on bots (they check out early). **At request level, the RF is the only usable detector.**
+`[[TN=170, FP=13], [FN=58, TP=54]]`
 
-### 4.5 Live integration test
+The AUC is calculated using hard class predictions, not probability scores, so it should not be presented as conventional probability-based ROC-AUC.
 
-`rapid_cart_bot.py --base-url http://127.0.0.1:8080` (40 requests) against the running proxy:
+The held-out 084949Z group had bot recall of only 0.115. The other four bot groups had recalls between 0.833 and 0.947.
 
-| Metric | Value |
-|---|---|
-| Rows logged | 43 |
-| Session | `user-25` (40 requests) |
-| Score mean / median / max | 0.707 / 0.800 / 0.800 |
-| Actions | forwarded = 27, **delayed = 16** |
-| Bot wall time | 19.65 s vs 5.4 s direct |
+This baseline demonstrates the difficulty of detecting the outlier bot run using only the original 19 features.
 
-Evidence: `results/raw/proxy/20261213T154933Z.csv`. Proves: RF contributes (score 0.8 on 200-OK cart ops the rule misses), rate limiter engaged (BURST = 20 exhausted → MIN_RATE = 0.5 rps), and startup confirmed `[scoring] Loaded RF from ...request_rf_production.joblib`.
+The baseline model is saved separately as:
+
+`models/request_rf.joblib`
+
+### 4.3 Request-level 31-feature ablation model
+
+The improved model uses 31 features and excludes the 084949Z group.
+
+Evaluation script:
+
+`verify_overfitting.py`
+
+Random Forest parameters:
+
+- `n_estimators=200`
+- `max_depth=7`
+- `min_samples_leaf=5`
+- `min_samples_split=2`
+- `max_features=None`
+- `class_weight='balanced'`
+- `random_state=42`
+
+The model uses LOGO with eight groups: four human groups and four remaining bot groups.
+
+#### Nested threshold results
+
+| Metric | Latest result |
+|---|---:|
+| Nested accuracy | **0.949** |
+| Nested precision | 0.915 |
+| Nested recall | 0.843 |
+| Nested F1 | **0.878** |
+| Nested FPR | **0.022** |
+| Median selected threshold | 0.800 |
+
+Confusion matrix:
+
+| | Predicted human | Predicted bot |
+|---|---:|---:|
+| Actual human | 179 | 4 |
+| Actual bot | 8 | 43 |
+
+The nested threshold procedure selects a threshold inside each outer training fold using an inner LOGO evaluation. The outer test group is excluded from that threshold-selection process.
+
+The selected fold thresholds were:
+
+`0.80, 0.65, 0.80, 0.80, 0.60, 0.85, 0.70, 0.80`
+
+These are fold-specific thresholds. The nested result is not automatically the performance of the deployed model at a fixed threshold of 0.80.
+
+The fixed-threshold production evaluation remains to be completed.
+
+#### Corrected paired bootstrap
+
+The earlier bootstrap implementation independently sampled the actual labels and predictions, producing an invalid confidence interval.
+
+The calculation was corrected to use the same sampled indices for labels and predictions.
+
+Latest result:
+
+| Metric | Result |
+|---|---:|
+| Pooled OOF accuracy at threshold 0.5 | 0.872 |
+| Paired bootstrap 95% CI | **[0.829, 0.915]** |
+
+Important: this confidence interval applies to the pooled OOF accuracy at threshold 0.5, not the nested accuracy of 0.949.
+
+It is a request-level bootstrap and does not fully account for correlation between requests belonging to the same group. A group-level bootstrap would be preferable for estimating uncertainty across independent groups, although only eight groups are available.
+
+### 4.4 Overfitting and underfitting checks
+
+| Check | Result | Interpretation |
+|---|---:|---|
+| Mean training accuracy | 0.924 | Above the chosen 0.85 diagnostic |
+| Mean test accuracy | 0.878 | Above the chosen 0.80 target |
+| Training minus test gap | 0.045 | Below the chosen 0.15 warning threshold |
+| Nested accuracy | 0.949 | Promising nested threshold result |
+
+The small accuracy gap is encouraging, but training accuracy is measured on the same observations used to fit each model. It is not a definitive test for overfitting.
+
+Additionally, the hyperparameters are fixed during this evaluation. If they were selected using the same groups in a previous Optuna experiment, hyperparameter selection is not fully nested.
+
+Therefore, describe the results as evidence of promising group-disjoint performance, not proof that the complete model-development process is free of overfitting or leakage.
+
+### 4.5 Rule-based baseline comparison
+
+Previously recorded results:
+
+| Level | Model | Precision | Recall | F1 | FPR |
+|---|---|---:|---:|---:|---:|
+| Session | Rule | 0.950 | 1.000 | 0.976 | 0.333 |
+| Session | RF | 0.909 | 1.000 | 0.952 | 0.667 |
+| Request | Rule | 0.000 | 0.000 | 0.000 | 0.377 |
+| Request | RF baseline | 0.806 | 0.482 | 0.603 | 0.071 |
+
+Rule:
+
+`(cart_add_count >= 3 OR cart_view_count >= 9) AND checkout_submit_count == 0`
+
+The session-level rule performs better than the session RF in the recorded experiment.
+
+At request level, the rule is unsuitable because `checkout_submit_count == 0` can mean that a legitimate user has not yet reached checkout. This condition can incorrectly flag normal browsing activity.
+
+The request-level RF is the more appropriate approach for request-by-request behavioural scoring.
+
+### 4.6 Live proxy integration test
+
+Tested `rapid_cart_bot.py` against:
+
+`http://127.0.0.1:8080`
+
+Recorded experiment:
+
+`results/raw/proxy/20261213T154933Z.csv`
+
+| Metric | Result |
+|---|---:|
+| Bot requests generated | 40 |
+| Proxy log rows | 43 |
+| Session | user-25 |
+| Mean score | 0.707 |
+| Median score | 0.800 |
+| Maximum score | 0.800 |
+| Forwarded actions | 27 |
+| Delayed actions | 16 |
+| Bot wall time | 19.65 seconds |
+| Direct comparison time | 5.4 seconds |
+
+The proxy startup log confirmed that the production RF was loaded from `models/request_rf_production.joblib`.
+
+The experiment provides evidence that:
+
+- RF scoring contributes to risk assessment.
+- The detector can assign high risk scores to rapid HTTP shopping activity.
+- Rate limiting was engaged.
+- The proxy can apply mitigation to suspicious activity.
+
+The experiment used one account and one session. It does not establish multi-account bot detection or generalisation across different bot families.
 
 ---
 
-## 5. Limitations
+## 5. Limitations and remaining work
 
-1. **All 5 request-level bot groups are one script family** (`direct_api_purchase`). Cross-family generalisation untested — the residual of the handoff concern. Closing it: replay `mouse_bot`, `rapid_cart`, `checkout_abandonment` through the proxy and re-train.
-2. **37 % of raw bot requests excluded** (auth/quantity/users routes not in `route_map.csv`). Extend `route_map.csv` to fix.
-3. **`084949Z` outlier** = 54 % of bot data, 14× longer. Full model: F1 0.862, FPR 0.197. Ablation: F1 0.878, FPR 0.022 — deployable.
-4. **Session-level mouse-bot limitation unchanged** — 20 sessions, one source, 5 unique feature vectors.
-5. **Deployment threshold (0.80) fixed**; nested evaluation used 0.60–0.85 per-fold optima.
-6. **Single-account bot** — 40 requests = 1 session ID; multi-account would require cross-session correlation.
+1. **Bot-family generalisation:** All five request-level bot groups originate from the `direct_api_purchase` script family. Independent runs are not equivalent to independent bot families.
+
+2. **Outlier sensitivity:** The 084949Z run remains a difficult detection case. Its exclusion improves the ablation results but should be transparently documented.
+
+3. **Route coverage:** Approximately 37% of raw bot requests were excluded because their routes were not mapped in `route_map.csv`. Expanding route coverage could increase the available training data.
+
+4. **Session-level generalisation:** The session-level mouse-bot dataset has 20 sessions from one source and only five unique feature vectors. Its apparent sample size overstates its independent diversity.
+
+5. **Deployment threshold:** The production threshold is 0.80. Its fixed-threshold group-disjoint performance still needs to be evaluated separately from the fold-specific nested threshold results.
+
+6. **Single-account testing:** The live bot experiment used one account and one session. Cross-account correlation remains untested.
+
+7. **Evaluation uncertainty:** The corrected bootstrap is request-level. Group-level uncertainty estimation would better reflect the independent experimental units.
+
+8. **Hyperparameter selection:** If Optuna tuning used the same groups as the final evaluation, fully nested hyperparameter evaluation remains outstanding.
 
 ---
 
 ## 6. Deployment
 
-`bot_score = max(rule, rf, telemetry, mouse)`. Mitigations: `CAPTCHA_AT = 0.7` (Cloudflare Turnstile on checkout), `BLOCK_AT = 0.9` (block protected writes), rate limiting always on `/api/` and `/rest/`. Deploy `models/request_rf_production.joblib` (threshold 0.80).
+The proxy combines risk signals:
+
+`bot_score = max(rule, rf, telemetry, mouse)`
+
+Mitigation configuration:
+
+- `CAPTCHA_AT = 0.7`
+- `BLOCK_AT = 0.9`
+- Cloudflare Turnstile at final checkout.
+- Rate limiting on `/api/` and `/rest/`.
+- Blocking for protected writes when the configured risk threshold is reached.
+
+Production model:
+
+`models/request_rf_production.joblib`
+
+Production threshold:
+
+`0.80`
+
+The HTTP RF uses HTTP request features. Mouse coordinates and mouse movement-derived features are not inputs to this request-level model. A mouse-automation bot can still generate valid HTTP action features, which can be used by the HTTP detector.
 
 ---
 
 ## 7. Dataset conventions and handoff notes
 
-This work operates on the exact pipeline, schema, and evaluation protocol described in the handoff README:
+### Environment
 
-**Environment.** The handoff specifies Python 3.11 and `pandas==2.2.3`. All work here runs on Python 3.12 with `pandas 2.2.x`, which is API-compatible — every script in `evaluation/bot_detector/` executes without deprecation warnings or fallback shims.
+The original handoff specifies Python 3.11 and pandas 2.2.3. The local project was executed with Python 3.12 and pandas 2.2.x.
 
-**Request-level inputs.** `datasets/request_level/` holds the 19-feature request table and its labelled copy; the accompanying `feature_columns.txt` is used as the canonical model-input selector. The labelled copy (`request_features_labelled.csv`, 183 human) was concatenated with the new bot features (`bot_request_features_labelled.csv`, 112 bot) to form the 295-request training set. Twelve engineered features (rate, ratio, binary — `rate_rps`, `cart_per_req`, `avg_gap_s`, `cart_browse_ratio`, `is_rapid`, etc.) were added on top, all derived deterministically from the 19 causal features so no hand-labelling was introduced.
+### Request-level inputs
 
-**Session-level inputs.** `datasets/session_level/` holds the reduced whole-session counts, the input feature list, partial legacy action counts, and the recovery summary. The labelled session table (`labelled_session_features.csv`) is used for the offline demo and the S1/S2/S3 group-disjoint comparison (section 4.1). The `feature_columns.txt` adjacent to it defines the 6 action-count inputs.
+`datasets/request_level/` contains:
 
-**De-identification and timing.** Request events and the manifest use de-identified session and participant codes. Request timestamps share a common per-session origin and preserve intervals within each session. This is respected in feature engineering: `elapsed_session_s`, `last_gap_s`, `median_gap_last_20_s`, `gap_std_last_20_s` are all computed relative to the first event of each session, never from wall-clock time, so training and evaluation are independent of any absolute clock.
+- `request_features.csv`
+- `request_features_labelled.csv`
+- `bot_request_features_labelled.csv`
+- `feature_columns.txt`
 
-**Labels and splits.** Labels are human `0` and bot `1` in every feature table. Every `group_id` is kept entirely within one split — enforced in code via `sklearn.model_selection.LeaveOneGroupOut`, which guarantees that no group appears in both train and test in any fold. The handoff's stated blocker — *"a valid three-way evaluation is pending sufficient independent labelled groups in both classes"* — is **resolved at request level** (5 bot groups × 4 human groups = 9-group LOGO) and remains flagged at session level (4 human + 2 bot families, which is why the session results honestly show failure on held-out checkout bots in section 4.1).
+The original 19-feature human dataset was combined with the five-run bot dataset.
 
-**Kaggle source.** Kaggle summaries come from the October 2019 file of the [REES46 dataset](https://www.kaggle.com/datasets/mkechinov/ecommerce-behavior-data-from-multi-category-store). They informed feature selection at design time (frequency, timing, cart, checkout, repetition, session-diversity dimensions — see section 2 features) but were not used as training rows for either the session or request RF; the training rows are proxy-captured HTTP requests from Juice Shop only.
+### Session-level inputs
+
+`datasets/session_level/` contains the reduced whole-session counts, feature lists, partial legacy action counts, recovery summary and labelled session features.
+
+The labelled session table is used for the offline session-level evaluation.
+
+### De-identification and timestamps
+
+Request events and manifests use de-identified session and participant codes.
+
+Request timestamps share a common per-session origin and preserve intervals within each session.
+
+Features such as `elapsed_session_s`, `last_gap_s`, `median_gap_last_20_s` and `gap_std_last_20_s` are derived from within-session timing rather than absolute wall-clock time.
+
+### Labels and group separation
+
+Labels are:
+
+- Human = 0
+- Bot = 1
+
+Every `group_id` is kept within one LOGO fold. This prevents requests from the same group from appearing in both training and test data within a fold.
+
+The request-level evaluation has nine groups in the full dataset and eight groups after excluding 084949Z.
+
+The session-level evaluation still has limited independent bot-source diversity.
+
+### Kaggle source
+
+Kaggle summaries originate from the October 2019 REES46 dataset. They informed feature selection but were not used as training rows for the proxy HTTP Random Forest.
+
+The request-level and session-level training examples are proxy-captured Juice Shop activity.
 
 ---
 
-**Bottom line.** Request-level RF: **94.9 % nested accuracy, F1 0.878, FPR 2.2 %, AUC 0.974** — genuinely 80 %+ on every metric, provably not overfit (gap 0.045) or underfit (train 0.924). Session-level RF loses to the rule (F1 0.952 vs 0.976); request-level RF destroys the rule (0.603 vs 0.000). Integrated into the proxy, validated on a 40-request live bot run, all limitations documented honestly.
+## 8. Immediate next steps
+
+1. Evaluate the 31-feature model using the fixed production threshold of 0.80 on the group-disjoint OOF predictions.
+2. Compare its accuracy, precision, recall, F1, FPR and confusion matrix against the nested threshold results.
+3. Consider group-level bootstrap uncertainty estimation.
+4. Evaluate additional independent bot families, including mouse automation, rapid cart and checkout-abandonment bots.
+5. Expand `route_map.csv` to recover more useful HTTP request events.
+6. Update the final report with separate baseline, ablation, nested-threshold and fixed-production-threshold results.
+
+## Bottom line
+
+The original 19-feature request-level baseline achieved F1 0.603 and recall 0.482 across all 295 requests, with the 084949Z outlier being particularly difficult to detect.
+
+The 31-feature ablation model achieved nested accuracy 0.949, F1 0.878 and FPR 0.022 on 234 requests after excluding that outlier. Its corrected paired bootstrap interval is [0.829, 0.915] for the separate pooled accuracy of 0.872 at threshold 0.5.
+
+The detector has also been integrated into the proxy and exercised against a live 40-request rapid-cart bot run.
+
+The strongest remaining validation task is to measure fixed-threshold performance at 0.80 and test generalisation to independent bot families.
