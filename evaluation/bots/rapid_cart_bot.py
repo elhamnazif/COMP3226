@@ -132,7 +132,7 @@ def add_product(session, basket_id, product_id, records):
     response, record = send_request(
         session,
         "POST",
-        "/api/BasketItems",
+        "/api/BasketItems/",
         {
             "ProductId": product_id,
             "BasketId": str(basket_id),
