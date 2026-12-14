@@ -16,3 +16,6 @@ GET,/api/Deliverys/[0-9]+,other_shopping,/api/Deliverys/{id}
 GET,/,other_shopping,/
 GET,/socket.io/.*,other_shopping,/socket.io
 GET,/.+\.(js|css|png|jpg|jpeg|gif|svg|ico|avif|woff|woff2|ttf|eot|map|txt|json),other_shopping,static_asset
+GET,/api/Products/[0-9]+,product_browse,/api/Products/{id}
+POST,/api/Users,other_shopping,/api/Users
+POST,/rest/user/login,other_shopping,/rest/user/login
