@@ -146,64 +146,6 @@ if CHECKOUT_CSV.exists():
     print(f"Checkout-replay: {checkout_mapped} requests mapped")
 
 # --------------------------------------------------
-# Family 4 (NEW): Human pilot captures (label = 0)
-# --------------------------------------------------
-HUMAN_PILOT_FILES = [
-    ("20261210T120633Z.csv", "hp_dec10"),
-    ("20261211T020756Z.csv", "hp_dec11a"),
-    ("20261211T031601Z.csv", "hp_dec11b"),
-]
-
-hp_events = 0
-hp_sessions = set()
-hp_groups = set()
-
-for fname, tag in HUMAN_PILOT_FILES:
-    path = RAW / "proxy" / fname
-    if not path.exists():
-        print(f"WARNING: human pilot file missing: {path}")
-        continue
-    h = pd.read_csv(path)
-    h = h[h.session.str.startswith("user-")].copy()
-    if h.empty:
-        print(f"WARNING: {fname} has no user sessions")
-        continue
-    h = h.sort_values(["session", "time"]).reset_index(drop=True)
-
-    for sess, grp in h.groupby("session", sort=False):
-        sid = f"{tag}_{sess}"             # e.g. hp_dec10_user-25
-        gid = f"human_pilot_{sess}"       # e.g. human_pilot_user-25 (shared across files)
-
-        grp = grp.reset_index(drop=True)
-        mapped = 0
-        for i, r in grp.iterrows():
-            action, route = map_route(r.method, r.path)
-            if action is None:
-                unmapped += 1
-                continue
-            rows.append({
-                "session_id": sid,
-                "timestamp_utc": r.time,
-                "arrival_seq": i + 1,
-                "action": action,
-                "route": route,
-            })
-            mapped += 1
-
-        if mapped:
-            hp_events += mapped
-            hp_sessions.add(sid)
-            hp_groups.add(gid)
-            labels.append({
-                "session_id": sid,
-                "label": 0,               # HUMAN
-                "group_id": gid,
-                "split": "train",
-            })
-
-print(f"Human pilot: {hp_events} requests across {len(hp_sessions)} sessions, {len(hp_groups)} groups")
-
-# --------------------------------------------------
 # Write outputs
 # --------------------------------------------------
 events = pd.DataFrame(rows, columns=EVENT_COLS)
@@ -216,7 +158,7 @@ labels_df.to_csv(out_labels, index=False)
 
 print(f"\nCombined events: {len(events)} rows, {events.session_id.nunique()} sessions")
 print("\nBy session family:")
-family = events.session_id.str.extract(r'^(mouse_|bot_direct_api_|checkout_replay_|hp_dec10_|hp_dec11a_|hp_dec11b_)')[0]
+family = events.session_id.str.extract(r'^(mouse_|bot_direct_api_|checkout_replay_)')[0]
 print(family.value_counts().to_string())
 print(f"\nUnmapped rows skipped: {unmapped}")
 print(f"\nLabels ({len(labels_df)} groups):")
