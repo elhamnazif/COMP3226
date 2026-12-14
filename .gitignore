@@ -7,3 +7,9 @@ results/raw/reservation_cycling/accounts.txt
 COMP3226_Group*_Prototype.zip
 data/
 node_modules/
+results/raw/proxy/20261213T*.csv
+results/raw/proxy/20261214T033*.csv
+results/raw/proxy/20261214T054*.csv
+results/raw/proxy/20261214T062*.csv
+results/raw/mouse/20261214T*.jsonl
+evaluation/bot_detector/recovered_http_candidates*/
