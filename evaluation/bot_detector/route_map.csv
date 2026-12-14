@@ -15,3 +15,4 @@ GET,/api/Addresss/[0-9]+,other_shopping,/api/Addresss/{id}
 GET,/api/Deliverys/[0-9]+,other_shopping,/api/Deliverys/{id}
 GET,/,other_shopping,/
 GET,/socket.io/.*,other_shopping,/socket.io
+GET,/.+\.(js|css|png|jpg|jpeg|gif|svg|ico|avif|woff|woff2|ttf|eot|map|txt|json),other_shopping,static_asset
