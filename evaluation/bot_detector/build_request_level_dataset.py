@@ -97,13 +97,12 @@ if MOUSE_CSV.exists():
             mapped_count += 1
         if mapped_count:
             mouse_sessions += 1
-    if mouse_sessions:
-        labels.append({
-            "session_id": "mouse_bot",
-            "label": 1,
-            "group_id": "mouse_bot",
-            "split": "train",
-        })
+            labels.append({
+                "session_id": sid,
+                "label": 1,
+                "group_id": "mouse_bot",
+                "split": "train",
+            })
     print(f"Mouse-bot: {mouse_sessions} sessions mapped")
 
 # --------------------------------------------------
