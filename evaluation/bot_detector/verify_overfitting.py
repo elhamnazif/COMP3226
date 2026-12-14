@@ -61,14 +61,25 @@ print(f"  Train accuracy mean: {np.mean(tr_accs):.3f}  (underfit if <0.85)")
 print(f"  Test  accuracy mean: {np.mean(te_accs):.3f}")
 print(f"  Overfitting gap:     {np.mean(tr_accs)-np.mean(te_accs):.3f}  (overfit if >0.15)")
 
+
 # ---------- 2. BOOTSTRAP CI ----------
-print("\n" + "="*70); print("2. BOOTSTRAP 95% CI on pooled accuracy @ 0.5"); print("="*70)
+print("\n" + "="*70)
+print("2. PAIRED BOOTSTRAP 95% CI ON POOLED ACCURACY @ 0.5")
+print("="*70)
+
 acc0 = accuracy_score(y, oof_pred)
 rng = np.random.default_rng(42)
-boot = [accuracy_score(y[rng.integers(0,len(y),len(y))],
-                       oof_pred[rng.integers(0,len(y),len(y))]) for _ in range(1000)]
+
+boot = []
+for _ in range(1000):
+    idx = rng.integers(0, len(y), len(y))
+    boot.append(accuracy_score(y[idx], oof_pred[idx]))
+
 lo, hi = np.percentile(boot, [2.5, 97.5])
-print(f"  Pooled accuracy @0.5: {acc0:.3f}   95% CI [{lo:.3f}, {hi:.3f}]")
+
+print(f"  Pooled accuracy @0.5: {acc0:.3f}")
+print(f"  Paired bootstrap 95% CI: [{lo:.3f}, {hi:.3f}]")
+
 
 # ---------- 3. NESTED THRESHOLD ----------
 print("\n" + "="*70); print("3. NESTED THRESHOLD (leakage-free)"); print("="*70)
