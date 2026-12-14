@@ -4,6 +4,11 @@ comp3226_prepare_bot_data_v2.py requests.
 
 Maps (method, path) -> (action, route) using route_map.csv, so the
 output columns match EVENT_COLUMNS exactly.
+
+Bot families included:
+  - direct_api_purchase: 5 independent runs (5 groups)
+  - mouse_bot: 20 sessions from one execution (1 group)
+  - checkout_replay: 1 session (1 group)
 """
 from pathlib import Path
 import re
@@ -33,6 +38,9 @@ def map_route(method: str, path: str):
 rows, labels = [], []
 unmapped = 0
 
+# --------------------------------------------------
+# Family 1: direct_api_purchase (5 independent runs → 5 groups)
+# --------------------------------------------------
 for run_dir in sorted((RAW / "direct_api_purchase").glob("*")):
     req = run_dir / "requests.csv"
     if not req.exists():
@@ -57,11 +65,77 @@ for run_dir in sorted((RAW / "direct_api_purchase").glob("*")):
         labels.append({
             "session_id": session,
             "label": 1,
-            # Each capture run is its own group. This gives >=3 independent
-            # bot groups at request level, which is what Task 6 needs.
             "group_id": f"direct_api_{run_dir.name}",
             "split": "train",
         })
+
+# --------------------------------------------------
+# Family 2: mouse_bot (20 sessions from one execution → 1 group)
+# --------------------------------------------------
+MOUSE_CSV = RAW / "proxy" / "20261209T040947Z.csv"
+if MOUSE_CSV.exists():
+    m = pd.read_csv(MOUSE_CSV)
+    m = m[m.session.str.startswith("user-")].copy()
+    m = m.sort_values(["session", "time"]).reset_index(drop=True)
+    mouse_sessions = 0
+    for sess, grp in m.groupby("session", sort=False):
+        sid = f"mouse_{sess}"
+        grp = grp.reset_index(drop=True)
+        mapped_count = 0
+        for i, r in grp.iterrows():
+            action, route = map_route(r.method, r.path)
+            if action is None:
+                unmapped += 1
+                continue
+            rows.append({
+                "session_id": sid,
+                "timestamp_utc": r.time,
+                "arrival_seq": i + 1,
+                "action": action,
+                "route": route,
+            })
+            mapped_count += 1
+        if mapped_count:
+            mouse_sessions += 1
+    if mouse_sessions:
+        labels.append({
+            "session_id": "mouse_bot",
+            "label": 1,
+            "group_id": "mouse_bot",
+            "split": "train",
+        })
+    print(f"Mouse-bot: {mouse_sessions} sessions mapped")
+
+# --------------------------------------------------
+# Family 3: checkout_replay (1 session → 1 group)
+# --------------------------------------------------
+CHECKOUT_CSV = RAW / "proxy" / "20261214T060433231155Z_d712c085.csv"
+if CHECKOUT_CSV.exists():
+    c = pd.read_csv(CHECKOUT_CSV)
+    c = c[c.session == "user-25"].copy()
+    c = c.sort_values("time").reset_index(drop=True)
+    checkout_mapped = 0
+    for i, r in c.iterrows():
+        action, route = map_route(r.method, r.path)
+        if action is None:
+            unmapped += 1
+            continue
+        rows.append({
+            "session_id": "checkout_replay_user25",
+            "timestamp_utc": r.time,
+            "arrival_seq": i + 1,
+            "action": action,
+            "route": route,
+        })
+        checkout_mapped += 1
+    if checkout_mapped:
+        labels.append({
+            "session_id": "checkout_replay_user25",
+            "label": 1,
+            "group_id": "checkout_replay",
+            "split": "train",
+        })
+    print(f"Checkout-replay: {checkout_mapped} requests mapped")
 
 events = pd.DataFrame(rows, columns=EVENT_COLS)
 labels_df = pd.DataFrame(labels)
@@ -71,8 +145,8 @@ out_labels = BASE / "datasets" / "request_level" / "bot_labels.csv"
 events.to_csv(out_events, index=False)
 labels_df.to_csv(out_labels, index=False)
 
-print(f"Bot events: {len(events)} rows, {events.session_id.nunique()} sessions")
-print(events.groupby('session_id').size().to_string())
+print(f"\nBot events: {len(events)} rows, {events.session_id.nunique()} sessions")
+print(events.groupby(events.session_id.str.extract(r'^(mouse_|bot_direct_api_|checkout_replay_)')[0]).size().to_string())
 print(f"\nUnmapped rows skipped: {unmapped}")
 print(f"\nLabels ({len(labels_df)} groups):")
 print(labels_df.to_string(index=False))
