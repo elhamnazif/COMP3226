@@ -251,10 +251,21 @@ INJECTED_HTML = r"""
             return;
         }
 
+        // Automatically display CAPTCHA on the Order Summary page.
+        required = true;
+
+        // Find the checkout button or create an insertion point.
         var button = document.querySelector("#checkoutButton");
 
-        if (!required || !button || !siteKey || !window.turnstile) {
-            return;
+        if (!button) {
+            var target = document.querySelector("app-purchase-basket") ||
+                         document.querySelector("main");
+
+            if (!target) return;
+
+            button = document.createElement("div");
+            button.id = "turnstile-insertion-point";
+            target.appendChild(button);
         }
 
         if (
