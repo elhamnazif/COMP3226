@@ -2,6 +2,7 @@ import asyncio
 import csv
 import html
 import time
+import uuid
 from datetime import datetime, timezone
 from itertools import count
 
@@ -14,7 +15,7 @@ import checkout_guard
 import config
 import mouse
 import scoring
-from limiter import limiter
+from limiter import limiter, ip_limiter
 from session import session_id
 
 
@@ -36,6 +37,10 @@ LOG_FIELDS = [
     "status", "ms", "score", "action",
     "captcha_header_present", "captcha_verified",
     "received_at", "arrival_seq",
+    "request_id", "run_id", "rate_limit_key", "rate_limit_enabled", "adaptive_enabled",
+    "captcha_enabled", "scoring_enabled", "block_enabled", "checkout_guard_enabled",
+    "rate_limit_checked", "rate_limit_allowed", "rate_limit_reason",
+    "effective_rate", "tokens_remaining", "retry_after", "rate", "burst", "captcha_always",
 ]
 
 
@@ -883,52 +888,103 @@ async def handle(request):
         else 0.0
     )
 
-    body = await request.read()
-    action = "forwarded"
-
-    captcha_header_present = bool(
-        request.headers.get("X-Turnstile-Token", "")
-    )
-
+    rate_key = f"ip-{request.remote or 'unknown'}"
+    try:
+        request_id = str(uuid.UUID(request.headers.get("X-Request-ID", "")))
+    except (ValueError, AttributeError):
+        request_id = str(uuid.uuid4())
+    decision = None
+    captcha_header_present = bool(request.headers.get("X-Turnstile-Token", ""))
     captcha_verified = ""
-
-    # Verify checkout CAPTCHA before bot-score blocking.
-    if (
-        config.CAPTCHA
-        and checkout_guard.is_checkout(request)
-        and score >= config.CAPTCHA_AT
-        # scores this high get blocked below, no point asking for a CAPTCHA first
-        and not (config.BLOCK and score >= config.BLOCK_AT)
-    ):
-        token = request.headers.get(
-            "X-Turnstile-Token",
-            "",
+    if config.RATE_LIMIT and request.path.startswith(("/api/", "/rest/")):
+        decision = ip_limiter.check(rate_key, score)
+    if decision is not None and not decision.allowed:
+        action = "rate_limited" if decision.reason == "exhausted" else "limiter_capacity"
+        resp = web.json_response(
+            {"error": "Too many requests" if decision.reason == "exhausted"
+             else "Rate limiter capacity reached", "retry_after": decision.retry_after},
+            status=429 if decision.reason == "exhausted" else 503,
+            headers={"Retry-After": str(decision.retry_after), "Cache-Control": "no-store"},
         )
+    else:
+        body = await request.read()
+        action = "forwarded"
 
-        print(
-            "Checkout CAPTCHA received:",
-            "token present" if token else "token missing",
-        )
+        # Verify checkout CAPTCHA before bot-score blocking.
+        if (
+            config.CAPTCHA
+            and checkout_guard.is_checkout(request)
+            and (config.CAPTCHA_ALWAYS or score >= config.CAPTCHA_AT)
+            # scores this high get blocked below, no point asking for a CAPTCHA first
+            and not (config.BLOCK and score >= config.BLOCK_AT)
+        ):
+            token = request.headers.get(
+                "X-Turnstile-Token",
+                "",
+            )
 
-        captcha_verified = await captcha.verify_turnstile(token)
+            print(
+                "Checkout CAPTCHA received:",
+                "token present" if token else "token missing",
+            )
 
-        print(
-            "Checkout CAPTCHA verification:",
-            "passed" if captcha_verified else "failed",
-        )
+            captcha_verified = await captcha.verify_turnstile(token)
 
-        if not captcha_verified:
+            print(
+                "Checkout CAPTCHA verification:",
+                "passed" if captcha_verified else "failed",
+            )
+
+            if not captcha_verified:
+                resp = web.json_response(
+                    {"error": "Invalid or missing CAPTCHA token", "captcha_required": True},
+                    status=403,
+                )
+
+                # a missing token is the challenge being issued, only a bad one counts against the session
+                action = "captcha_failed" if token else "captcha_required"
+
+            else:
+                limiter.reset(session)
+
+                if (
+                    config.RATE_LIMIT
+                    and request.path.startswith(("/api/", "/rest/"))
+                ):
+                    if await limiter.wait(session, score):
+                        action = "delayed"
+
+                if config.CHECKOUT_GUARD:
+                    resp, guard_action = await checkout_guard.checkout(
+                        request,
+                        body,
+                        forward,
+                    )
+
+                    if guard_action != "forwarded":
+                        action = guard_action
+                    else:
+                        action = "captcha_passed"
+
+                else:
+                    resp = await forward(request, body)
+                    action = "captcha_passed"
+
+        elif (
+            config.BLOCK
+            and score >= config.BLOCK_AT
+            and is_protected_write(request)
+        ):
             resp = web.json_response(
-                {"error": "Invalid or missing CAPTCHA token", "captcha_required": True},
+                {
+                    "error": "Request blocked due to suspicious activity"
+                },
                 status=403,
             )
 
-            # a missing token is the challenge being issued, only a bad one counts against the session
-            action = "captcha_failed" if token else "captcha_required"
+            action = "blocked"
 
         else:
-            limiter.reset(session)
-
             if (
                 config.RATE_LIMIT
                 and request.path.startswith(("/api/", "/rest/"))
@@ -936,7 +992,10 @@ async def handle(request):
                 if await limiter.wait(session, score):
                     action = "delayed"
 
-            if config.CHECKOUT_GUARD:
+            if (
+                config.CHECKOUT_GUARD
+                and checkout_guard.is_checkout(request)
+            ):
                 resp, guard_action = await checkout_guard.checkout(
                     request,
                     body,
@@ -945,50 +1004,9 @@ async def handle(request):
 
                 if guard_action != "forwarded":
                     action = guard_action
-                else:
-                    action = "captcha_passed"
 
             else:
                 resp = await forward(request, body)
-                action = "captcha_passed"
-
-    elif (
-        config.BLOCK
-        and score >= config.BLOCK_AT
-        and is_protected_write(request)
-    ):
-        resp = web.json_response(
-            {
-                "error": "Request blocked due to suspicious activity"
-            },
-            status=403,
-        )
-
-        action = "blocked"
-
-    else:
-        if (
-            config.RATE_LIMIT
-            and request.path.startswith(("/api/", "/rest/"))
-        ):
-            if await limiter.wait(session, score):
-                action = "delayed"
-
-        if (
-            config.CHECKOUT_GUARD
-            and checkout_guard.is_checkout(request)
-        ):
-            resp, guard_action = await checkout_guard.checkout(
-                request,
-                body,
-                forward,
-            )
-
-            if guard_action != "forwarded":
-                action = guard_action
-
-        else:
-            resp = await forward(request, body)
 
     event = {
         "time": datetime.now(timezone.utc).isoformat(),
@@ -1008,6 +1026,20 @@ async def handle(request):
         "arrival_seq": arrival_seq,
     }
 
+    resp.headers["X-Request-ID"] = request_id
+    event.update({
+        "request_id": request_id, "run_id": config.EVIDENCE_RUN_ID, "rate_limit_key": rate_key,
+        "rate_limit_enabled": int(config.RATE_LIMIT), "adaptive_enabled": int(config.RL_ADAPTIVE),
+        "captcha_enabled": int(config.CAPTCHA), "scoring_enabled": int(config.SCORING),
+        "block_enabled": int(config.BLOCK), "checkout_guard_enabled": int(config.CHECKOUT_GUARD),
+        "rate_limit_checked": int(decision is not None),
+        "rate_limit_allowed": "" if decision is None else int(decision.allowed),
+        "rate_limit_reason": "" if decision is None else decision.reason,
+        "effective_rate": "" if decision is None else decision.rate,
+        "tokens_remaining": "" if decision is None else decision.remaining,
+        "retry_after": "" if decision is None else decision.retry_after,
+        "rate": config.RATE, "burst": config.BURST, "captcha_always": int(config.CAPTCHA_ALWAYS),
+    })
     request.app["log"].writerow({**event, "path": request.path})
     scoring.on_request(event)
 
@@ -1037,7 +1069,7 @@ async def setup(app):
     )
 
     log_path = config.LOG_DIR / (
-        f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.csv"
+        f"{datetime.now(timezone.utc):%Y%m%dT%H%M%S%fZ}_{uuid.uuid4().hex[:8]}.csv"
     )
 
     log_file = open(
