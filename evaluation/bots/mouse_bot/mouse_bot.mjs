@@ -1,5 +1,7 @@
+import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { chromium, createHuman } from "@humanjs/playwright";
@@ -15,15 +17,18 @@ const { values: args } = parseArgs({
     personality: { type: "string" },
     "base-url": { type: "string", default: "http://127.0.0.1:8080" },
     headed: { type: "boolean", default: false },
+    // place the order and leave the window open, for the live demo
+    checkout: { type: "boolean", default: false },
+    hold: { type: "string", default: "20" },
   },
 });
 const BASE = args["base-url"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function api(path, body) {
+async function api(path, body, token) {
   const resp = await fetch(BASE + path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
     body: JSON.stringify(body),
   });
   if (!resp.ok) throw new Error(`${path} returned ${resp.status}`);
@@ -81,6 +86,29 @@ async function makeMouse(page, mode, personality) {
   throw new Error(`unknown mode ${mode}`);
 }
 
+// skip the address and payment forms, the order summary page reads these from sessionStorage
+async function placeOrder(page, mouse, token) {
+  const address = await api("/api/Addresss", {
+    fullName: "Mouse Bot", mobileNum: 91234567, zipCode: "81300",
+    streetAddress: "1 Jalan Demo", city: "Johor Bahru", state: "Johor", country: "Malaysia",
+  }, token);
+  const card = await api("/api/Cards", {
+    fullName: "Mouse Bot", cardNum: 4111111111111111, expMonth: 12, expYear: 2090,
+  }, token);
+  await page.evaluate(([a, c]) => {
+    sessionStorage.setItem("addressId", a);
+    sessionStorage.setItem("deliveryMethodId", "1");
+    sessionStorage.setItem("paymentId", c);
+  }, [String(address.data.id), String(card.data.id)]);
+  await page.goto(BASE + "/#/order-summary");
+  await page.locator("#checkoutButton").waitFor();
+  await mouse.pause();
+  const response = page.waitForResponse((r) => r.url().includes("/checkout"));
+  await mouse.click(page.locator("#checkoutButton"));
+  console.log(`checkout returned ${(await response).status()}`);
+  await sleep(Number(args.hold) * 1000);
+}
+
 async function shop(browser, mode, personality) {
   const account = await newAccount();
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -90,6 +118,21 @@ async function shop(browser, mode, personality) {
     sessionStorage.setItem("bid", bid);
   }, [account.token, String(account.bid)]);
 
+  // Playwright doesn't draw its cursor, so show a dot where it is
+  if (args.headed) await context.addInitScript(() => {
+    addEventListener("mousemove", (e) => {
+      let dot = document.getElementById("bot-cursor");
+      if (!dot) {
+        dot = document.createElement("div");
+        dot.id = "bot-cursor";
+        dot.style.cssText = "position:fixed;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;"
+          + "background:red;pointer-events:none;z-index:2147483647";
+        document.body.appendChild(dot);
+      }
+      dot.style.left = e.clientX + "px";
+      dot.style.top = e.clientY + "px";
+    }, true);
+  });
   const page = await context.newPage();
   const mouse = await makeMouse(page, mode, personality);
   const start = new Date().toISOString();
@@ -114,14 +157,23 @@ async function shop(browser, mode, personality) {
   await mouse.click(page.getByLabel("Show the shopping cart"));
   await page.locator("#checkoutButton").waitFor();
   await mouse.pause();
-  await mouse.click(page.locator("#checkoutButton"));
-  await mouse.pause();
-  await sleep(2500);
+  if (args.checkout) {
+    await placeOrder(page, mouse, account.token);
+  } else {
+    await mouse.click(page.locator("#checkoutButton"));
+    await mouse.pause();
+    await sleep(2500);
+  }
 
   await context.close();
   return { session: account.session, start, end: new Date().toISOString(), mode, personality };
 }
 
+// stops the presenter's real mouse getting recorded as the bot's
+const clickthrough = args.headed && process.platform === "win32"
+  ? spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+      fileURLToPath(new URL("../clickthrough.ps1", import.meta.url))], { stdio: "ignore" })
+  : null;
 const browser = await chromium.launch({ headless: !args.headed });
 const sessions = [];
 for (let run = 0; run < Number(args.runs); run++) {
@@ -133,6 +185,9 @@ for (let run = 0; run < Number(args.runs); run++) {
   sessions.push(result);
 }
 await browser.close();
+clickthrough?.kill();
+// demo runs aren't training data
+if (args.checkout) process.exit(0);
 
 const dir = new URL("../../../results/raw/mouse_bot/", import.meta.url);
 mkdirSync(dir, { recursive: true });

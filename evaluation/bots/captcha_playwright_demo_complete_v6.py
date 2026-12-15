@@ -7,12 +7,8 @@ Automates:
 3. Create and select a dummy delivery address.
 4. Select a delivery method.
 5. Create and select a dummy test payment card.
-6. Reach Order Summary, inspect the CAPTCHA, take a screenshot, and STOP.
-
-SAFETY:
-- This script does not solve, bypass, or interact with the CAPTCHA.
-- This script never clicks the final "Place your order and pay" button.
-- It never submits the final order.
+6. Click "Place your order and pay". The proxy answers 403 and shows the
+   CAPTCHA, which the script does not try to solve.
 
 Install:
     python -m pip install playwright
@@ -28,8 +24,10 @@ Optional:
 
 import argparse
 import re
+import subprocess
 import sys
 from datetime import datetime
+from pathlib import Path
 
 from playwright.sync_api import (
     TimeoutError as PlaywrightTimeoutError,
@@ -589,11 +587,7 @@ def create_and_select_card(page):
 def verify_order_summary_and_stop(page, hold_seconds):
     log("\n[8/8] Verifying Order Summary and CAPTCHA...")
 
-    # Allow the page and any client-side CAPTCHA widget to finish rendering.
-    wait(page, 8000)
-
-    # Do not click anything on this page. In particular, never click the
-    # final payment/order button.
+    wait(page, 2000)
     body_text = page.locator("body").inner_text().lower()
     summary_visible = (
         "order summary" in body_text
@@ -605,6 +599,13 @@ def verify_order_summary_and_stop(page, hold_seconds):
             "The Order Summary page could not be verified. "
             f"Current URL: {page.url}"
         )
+
+    # the proxy only asks for the CAPTCHA once the order is sent with a high score
+    log("Clicking Place your order and pay...")
+    with page.expect_response(lambda r: "/checkout" in r.url) as response:
+        page.locator("#checkoutButton").click()
+    log(f"[HTTP] checkout returned {response.value.status}")
+    wait(page, 5000)
 
     # Check whether the injected callback and Cloudflare API are available.
     # This distinguishes a missing widget from a script-loading or JS error.
@@ -729,15 +730,13 @@ def verify_order_summary_and_stop(page, hold_seconds):
     log("Order Summary reached: YES")
     log(f"CAPTCHA element/frame exists: {'YES' if captcha_exists else 'NO'}")
     log(f"CAPTCHA element/frame visible: {'YES' if captcha_visible else 'NO'}")
-    log("Final order submitted: NO")
-    log("Place your order and pay clicked: NO")
-    log("SAFETY STOP: No further checkout action will be taken.")
+    log("Place your order and pay clicked: YES")
+    log(f"Checkout response: {response.value.status}")
 
     if not captcha_exists or not captcha_visible:
         log(
-            "[WARNING] Order Summary was reached, but no recognised CAPTCHA "
-            "element or Cloudflare challenge frame was detected. The script "
-            "will not click Place your order and pay."
+            "[WARNING] No recognised CAPTCHA element or Cloudflare challenge "
+            "frame was detected after placing the order."
         )
 
     log(f"Browser will remain open for {hold_seconds} seconds.")
@@ -775,7 +774,6 @@ def main():
     log("COMP3226 Juice Shop CAPTCHA checkout demonstration")
     log(f"Target: {base}")
     log(f"Temporary account: {email}")
-    log("The script will stop before final order submission.")
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(
@@ -785,6 +783,15 @@ def main():
         context = browser.new_context(
             viewport={"width": 1440, "height": 950}
         )
+        # the window is visible, so stop the presenter's real mouse from
+        # being recorded as the bot's movement
+        clickthrough = None
+        if not args.headless and sys.platform == "win32":
+            clickthrough = subprocess.Popen(
+                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                 "-File", str(Path(__file__).with_name("clickthrough.ps1"))],
+                stdout=subprocess.DEVNULL,
+            )
         page = context.new_page()
         page.set_default_timeout(8000)
 
@@ -832,17 +839,17 @@ def main():
         except (RuntimeError, PlaywrightTimeoutError) as exc:
             log(f"\n[STOPPED] {type(exc).__name__}: {exc}")
             screenshot(page, "stopped-for-inspection")
-            log("No final order was submitted.")
             log("Browser will remain open for 15 seconds for inspection.")
             wait(page, 15000)
 
         except Exception as exc:
             log(f"\n[UNEXPECTED ERROR] {type(exc).__name__}: {exc}")
             screenshot(page, "unexpected-error")
-            log("No final order was submitted.")
             wait(page, 15000)
 
         finally:
+            if clickthrough:
+                clickthrough.terminate()
             context.close()
             browser.close()
 
