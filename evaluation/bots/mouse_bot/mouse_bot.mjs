@@ -111,7 +111,8 @@ async function placeOrder(page, mouse, token) {
 
 async function shop(browser, mode, personality) {
   const account = await newAccount();
-  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  // a fixed viewport renders at 1x and looks blurry on scaled screens
+  const context = await browser.newContext({ viewport: args.headed ? null : { width: 1280, height: 720 } });
   await context.addCookies([{ name: "token", value: account.token, url: BASE }]);
   await context.addInitScript(([token, bid]) => {
     localStorage.setItem("token", token);
@@ -174,7 +175,7 @@ const clickthrough = args.headed && process.platform === "win32"
   ? spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
       fileURLToPath(new URL("../clickthrough.ps1", import.meta.url))], { stdio: "ignore" })
   : null;
-const browser = await chromium.launch({ headless: !args.headed });
+const browser = await chromium.launch({ headless: !args.headed, args: args.headed ? ["--start-maximized"] : [] });
 const sessions = [];
 for (let run = 0; run < Number(args.runs); run++) {
   const personality = args.mode === "humanjs"

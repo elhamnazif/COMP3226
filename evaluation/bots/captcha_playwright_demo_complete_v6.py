@@ -779,9 +779,12 @@ def main():
         browser = playwright.chromium.launch(
             headless=args.headless,
             slow_mo=150 if not args.headless else 0,
+            args=[] if args.headless else ["--start-maximized"],
         )
+        # a fixed viewport renders at 1x and looks blurry on scaled screens
         context = browser.new_context(
-            viewport={"width": 1440, "height": 950}
+            **({"viewport": {"width": 1440, "height": 950}} if args.headless
+               else {"no_viewport": True})
         )
         # the window is visible, so stop the presenter's real mouse from
         # being recorded as the bot's movement
