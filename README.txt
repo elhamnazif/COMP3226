@@ -106,6 +106,12 @@ Graphs from those scores go in results/figures/:
 
   uv run --with matplotlib python detection/plot_mouse.py
 
+Request model graphs come from a leave-one-run-out test of the request RF
+without the 3 features the proxy always sends as 0:
+
+  uv run python detection/eval_request.py
+  uv run --with matplotlib python detection/plot_request.py
+
 Bots (evaluation/bots/)
 
 Every bot takes --base-url (default http://127.0.0.1:3000, the unprotected
