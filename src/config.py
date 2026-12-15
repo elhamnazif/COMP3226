@@ -24,7 +24,7 @@ TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "")
 RATE = float(os.environ.get("RATE", "5"))  # tokens/second at score 0
 MIN_RATE = float(os.environ.get("MIN_RATE", "0.5"))
 BURST = int(os.environ.get("BURST", "20"))
-CAPTCHA_AT = 0.7
+CAPTCHA_AT = float(os.environ.get("CAPTCHA_AT", "0.7"))
 BLOCK_AT = 0.9
 
 # Added IP admission budget. Main's session limiter remains separate.
