@@ -108,7 +108,7 @@ bot_df = df[df["label"] == 1].copy()
 
 def map_bot_group(gid):
     if gid == "mouse_bot":
-        return "mouse_bot"
+        return "mouse_bot (HTTP)"
     if gid == "checkout_replay":
         return "checkout_replay"
     if "084949" in gid:
@@ -126,7 +126,7 @@ sess_means = (
     .reset_index()
 )
 
-order = ["direct_api (short)", "direct_api (084949Z)", "checkout_replay", "mouse_bot"]
+order = ["direct_api (short)", "direct_api (084949Z)", "checkout_replay", "mouse_bot (HTTP)"]
 order = [o for o in order if o in sess_means["family"].unique()]
 
 fig, ax = plt.subplots(figsize=(9, 4.8))
@@ -176,7 +176,7 @@ def build_called_rows():
     rows.append(("checkout_replay bot", int(cr["pred"].sum()), len(cr)))
     # mouse bot
     mb = df[df["group_id"] == "mouse_bot"]
-    rows.append(("mouse_bot", int(mb["pred"].sum()), len(mb)))
+    rows.append(("mouse_bot (HTTP)", int(mb["pred"].sum()), len(mb)))
     # all bots
     ab = df[df["label"] == 1]
     rows.append(("All bots", int(ab["pred"].sum()), len(ab)))
@@ -263,18 +263,16 @@ plt.savefig(OUT / "rf_confusion_matrices.png", dpi=160)
 plt.close()
 print("✓ rf_confusion_matrices.png")
 
-
 # ================================================================
-# CHART 4 — Feature importance (top 12, blue bars like mouse_importance)
+# CHART 4 — Feature importance (ALL features, blue bars)
 # ================================================================
-imp = pd.Series(model.feature_importances_, index=bundle["features"])
-imp = imp.sort_values(ascending=False).head(12)
+imp = pd.Series(model.feature_importances_, index=bundle["features"]).sort_values(ascending=False)
 
-fig, ax = plt.subplots(figsize=(9, 5))
-# plot in reverse so top is at top
+fig, ax = plt.subplots(figsize=(10, 11))
 ax.barh(imp.index[::-1], imp.values[::-1], color="#1f77b4", height=0.6)
+ax.set_yticks(range(len(imp)))
+ax.set_yticklabels(imp.index[::-1], fontsize=10, color="#555555")
 ax.set_xlabel("Feature importance", fontsize=15)
-ax.set_yticklabels(imp.index[::-1], fontsize=13, color="#555555")
 ax.grid(axis="x", color="#dddddd", linewidth=1)
 ax.set_axisbelow(True)
 ax.spines["top"].set_visible(False)
