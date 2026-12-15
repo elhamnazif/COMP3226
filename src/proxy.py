@@ -255,6 +255,7 @@ INJECTED_HTML = r"""
 
         if (!required || !button || !siteKey || !window.turnstile) {
             return;
+        }
 
         if (
             widgetContainer &&
