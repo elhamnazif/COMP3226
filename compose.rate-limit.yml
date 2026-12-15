@@ -5,7 +5,7 @@ services:
       RATE: ${RATE:-5}
       MIN_RATE: ${MIN_RATE:-0.5}
       BURST: ${BURST:-20}
-      RL_ADAPTIVE: ${RL_ADAPTIVE:-1}
+      RL_ADAPTIVE: ${RL_ADAPTIVE:-0}
       RL_IDLE_TTL: ${RL_IDLE_TTL:-600}
       RL_MAX_KEYS: ${RL_MAX_KEYS:-10000}
       EVIDENCE_RUN_ID: ${EVIDENCE_RUN_ID:-interactive}

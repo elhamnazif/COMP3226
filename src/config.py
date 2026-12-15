@@ -28,7 +28,8 @@ CAPTCHA_AT = 0.7
 BLOCK_AT = 0.9
 
 # Added IP admission budget. Main's session limiter remains separate.
-RL_ADAPTIVE = flag("RL_ADAPTIVE")
+# off by default, every client behind the same IP shares this bucket so one bot's score would slow them all
+RL_ADAPTIVE = os.environ.get("RL_ADAPTIVE", "0") == "1"
 RL_IDLE_TTL = float(os.environ.get("RL_IDLE_TTL", "600"))
 RL_MAX_KEYS = int(os.environ.get("RL_MAX_KEYS", "10000"))
 EVIDENCE_RUN_ID = os.environ.get("EVIDENCE_RUN_ID", "interactive")
