@@ -6,14 +6,25 @@ from playwright.async_api import expect
 import pandas as pd
 import re
 import time as t
+import datetime as dt
+from pathlib import Path
 
-from testbed import add_base_url_argument, DEFAULT_BASE_URL, result_dir
+from testbed import add_base_url_argument, result_dir
 
 OUT_DIR = result_dir("high_frequency_targeting")
 
-async def main(base_url=DEFAULT_BASE_URL):
+WRITE = {
+    "proof" : False,
+    "times" : True,
+    "purchases" : False
+}
+
+async def main(base_url):
     pageTimes = []
+    time = dt.datetime.now().strftime("%Y%m%dT%H%M%SZ")
     totalStart = t.perf_counter()
+
+    df = []
 
     async with async_playwright() as p:
         #Page traversal & loading
@@ -156,7 +167,8 @@ async def main(base_url=DEFAULT_BASE_URL):
         if(checkoutBtn and len(df) > 0):
             await expect(checkoutBtn).not_to_be_disabled()
 
-            await page.screenshot(path=OUT_DIR / 'proof.png')
+            if(WRITE['proof']):
+                await page.screenshot(path=OUT_DIR / f'proof_{time}.png')
 
             await checkoutBtn.click()
 
@@ -172,9 +184,45 @@ async def main(base_url=DEFAULT_BASE_URL):
     totalEnd = t.perf_counter()
     totalTime = totalEnd - totalStart
 
-    print(f"Took {totalTime} to order {df['ordered'].sum()} items")
+    print(f"Took {totalTime} to order {df['ordered'].sum()} items against {base_url}")
 
-if __name__ == "__main__":
+    if(WRITE['purchases']):
+        df.to_csv(OUT_DIR / f'{time}.csv')
+    if(WRITE['times']):
+
+        path = OUT_DIR / "times.csv"
+
+        existed = Path(path).is_file()
+
+        with open(OUT_DIR / "times.csv", 'a') as f:
+
+            if(not existed):
+
+                headers = [
+                    "datetime_taken",
+                    "url",
+                    "time",
+                    "n_items_bought"
+                ]
+
+                for h in headers:
+                    f.write(h + ",")
+                f.write("\n")
+
+            f.write(f"{time},{base_url},{totalTime},{df['ordered'].sum()}\n")
+
+def Execute(url):
+    asyncio.run(main(url))
+
+def ArgExecute():
     parser = argparse.ArgumentParser(description="Add every in-stock product to the basket and check out")
     add_base_url_argument(parser)
-    asyncio.run(main(parser.parse_args().base_url))
+    Execute(parser.parse_args().base_url)
+
+#Parse and return a dataframe with the recorded metrics
+def ParseTimes():
+    df = pd.read_csv(OUT_DIR / "times.csv")
+    return df
+
+if __name__ == "__main__":
+    ArgExecute()

@@ -190,9 +190,7 @@ mouse_live_test/ - mouse_bot runs through the proxy with the model on, 12 Dec
 
 MouseReader
 
-For now, a prototype mouse movement reader has been appended to the additional <script\> that gets injected to juice-shop (The INJECTED_HTML in proxy.py)
-
-Currently is fully manual.
+Mouse movement reader has been appended to the additional <script\> that gets injected to juice-shop (The INJECTED_HTML in proxy.py)
 
 To use:
 ```

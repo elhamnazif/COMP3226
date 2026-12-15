@@ -1,0 +1,1 @@
+time,session,method,path,status,ms,score,action,captcha_header_present,captcha_verified,received_at,arrival_seq,request_id,run_id,rate_limit_key,rate_limit_enabled,adaptive_enabled,captcha_enabled,scoring_enabled,block_enabled,checkout_guard_enabled,rate_limit_checked,rate_limit_allowed,rate_limit_reason,effective_rate,tokens_remaining,retry_after,rate,burst,captcha_always
