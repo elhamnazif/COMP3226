@@ -19,7 +19,13 @@ HUMAN = BASE / "datasets/request_level/request_features_labelled.csv"
 BOT = BASE / "datasets/request_level/bot_request_features_labelled.csv"
 FEATFILE = BASE / "datasets/request_level/feature_columns.txt"
 
-BASE_FEATS = [l.strip() for l in FEATFILE.read_text().splitlines() if l.strip()]
+# Drop other_shopping_count — data-engineering artifact (humans extracted with
+# 6-route map, bots with 20-route map → other_shopping_count is 0 for ALL humans,
+# 44 mean for bots → 99.97% importance on a single-feature separator).
+BASE_FEATS = [
+    l.strip() for l in FEATFILE.read_text().splitlines()
+    if l.strip() and l.strip() != "other_shopping_count"
+]
 
 
 def add_engineered_features(df: pd.DataFrame) -> pd.DataFrame:
