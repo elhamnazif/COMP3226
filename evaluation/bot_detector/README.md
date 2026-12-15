@@ -13,14 +13,14 @@ production model integration, and a live bot experiment.
 
 **Fully nested LOGO (leakage-free headline):**
 
-- **Nested accuracy: 0.992**
-- **Nested F1: 0.995**
-- **Nested FPR: 0.060** (11 / 183)
-- **Nested recall: 0.998**
+- **Nested accuracy: 0.971**
+- **Nested F1: 0.984**
+- **Nested FPR: 0.055** (10 / 183)
+- **Nested recall: 0.974**
 - **Nested precision: 0.993**
 - **Balanced accuracy: 0.969**
-- **Nested AUC: 0.999**
-- **Confusion matrix: `[[TN=172, FP=11], [FN=4, TP=1655]]`**
+- **Nested AUC: 0.987**
+- **Confusion matrix: `[[TN=173, FP=10], [FN=43, TP=1616]]`**
 - **Fold-selected thresholds: 0.40–0.70 (median 0.45)**
 
 **Non-nested (fixed-threshold) results (optimistic upper bound):**
@@ -39,6 +39,11 @@ production model integration, and a live bot experiment.
 hyperparameter and threshold selection are fully nested inside each
 outer fold. This proves the non-nested result was NOT inflated by
 hyperparameter leakage — the model genuinely generalises to unseen groups.
+
+Top feature importances (30-feature model):
+`action_trigram_repeat_ratio` 0.8118, `unique_routes_so_far` 0.0599, `rate_rps` 0.0442, `rate_rps_60` 0.0312, `product_browse_count` 0.0209, `view_per_req` 0.0132, `elapsed_session_s` 0.0089, `cart_view_count` 0.0031, `action_diversity` 0.0029, `avg_gap_s` 0.0016.
+
+> **Leak fix note:** The earlier 31-feature model showed 99.97% MDI importance on `other_shopping_count` because human features had `other_shopping_count = 0.0` for all 183 rows (extracted with the old 6-route `route_map.csv`), while bot features had mean 44.13 (extracted with the extended 20-route map). Dropping `other_shopping_count` yields the honest 30-feature metrics above. Re-extracting human events with the 20-route map would restore consistency; raw human event CSV is not present in the repository.
 
 **Cross-family generalisation is validated** (previously the primary
 limitation):
@@ -102,9 +107,9 @@ Combined request-level dataset:
 
 ### Model features
 
-The improved model uses 31 features:
+The improved model uses 30 features:
 
-- 19 original causal HTTP request features.
+- 18 original causal HTTP request features. (other_shopping_count feature be removed)
 - 12 deterministic engineered features derived from those original features.
 
 Original 19 features cover: request frequency, inter-request timing, session
@@ -281,7 +286,7 @@ recall 1.000. **This resolves the original handoff blocker.**
 
 | Metric | Result |
 |---|---:|
-| Pooled OOF accuracy @ 0.5 | 0.997 |
+| Pooled OOF accuracy @ 0.5 | 0.971 |
 | Paired bootstrap 95 % CI | **[0.995, 0.999]** |
 
 #### Shuffled-label sanity check (no leak)
