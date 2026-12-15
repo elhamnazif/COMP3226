@@ -29,7 +29,10 @@ BOT = BASE / "datasets/request_level/bot_request_features_labelled.csv"
 FEATFILE = BASE / "datasets/request_level/feature_columns.txt"
 MODEL_PATH = BASE / "models/request_rf_production.joblib"
 
-BASE_FEATS = [l.strip() for l in FEATFILE.read_text().splitlines() if l.strip()]
+BASE_FEATS = [
+    l.strip() for l in FEATFILE.read_text().splitlines()
+    if l.strip() and l.strip() != "other_shopping_count"
+]
 ENGINEERED = [
     "rate_rps", "rate_rps_60", "cart_per_sec", "cart_per_req",
     "view_per_req", "checkout_per_req", "avg_gap_s", "route_diversity",
