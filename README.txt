@@ -102,6 +102,10 @@ The dataset isn't in the repo; the first command downloads it to data/.
 This saves src/models/mouse_rf.joblib and the cross-validation scores in
 results/mouse_model.json. Features are in src/mouse_features.py.
 
+Graphs from those scores go in results/figures/:
+
+  uv run --with matplotlib python detection/plot_mouse.py
+
 Bots (evaluation/bots/)
 
 Every bot takes --base-url (default http://127.0.0.1:3000, the unprotected
