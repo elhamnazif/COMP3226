@@ -113,7 +113,8 @@ dly = proxy[proxy.action == "delayed"]["ms"].dropna()
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
 if len(dly) > 0:
-    ax1.boxplot([fwd, dly], labels=["Forwarded", "Delayed"])
+    ax1.boxplot([fwd, dly])
+    ax1.set_xticklabels(["Forwarded", "Delayed"])
     ax1.set_ylabel("Latency (ms)")
     ax1.set_title("Latency per action (box plot)")
     ax1.grid(alpha=0.3)
