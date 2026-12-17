@@ -119,47 +119,4 @@ plt.savefig(OUT / "captcha_conditions.jpg", dpi=180, format="jpg", pil_kwargs={"
 plt.close()
 print("✓ captcha_conditions.jpg")
 
-# ------------------------------------------------------------
-# CHART 3 — RQ3 outcome: completion + latency
-# ------------------------------------------------------------
-conditions = [
-    "Unprotected\n(C1)",
-    "Rate-limited only\n(rapid_cart)",
-    "CAPTCHA valid token\n(C5)",
-    "CAPTCHA missing/invalid\n(C3/C4)",
-]
-human_completion = [1.0, 1.0, 1.0, 0.0]   # human checkout completed
-bot_completion   = [1.0, 37/40, 0.0, 0.0] # bot checkout completed
-mean_ms          = [241, 19650, 421, 20]  # approximate from CSVs
-
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5))
-
-x = np.arange(len(conditions))
-w = 0.36
-ax1.bar(x - w/2, human_completion, w, label="Human", color="#3498db")
-ax1.bar(x + w/2, bot_completion,   w, label="Bot",   color="#e74c3c")
-ax1.set_xticks(x)
-ax1.set_xticklabels(conditions, fontsize=9)
-ax1.set_ylabel("Checkout completion rate", fontsize=12)
-ax1.set_ylim(0, 1.15)
-ax1.axhline(1.0, color="#666", linestyle=":", linewidth=0.8)
-ax1.set_title("Checkout completion by condition", fontsize=13)
-ax1.legend(loc="lower right")
-ax1.grid(axis="y", alpha=0.3)
-
-bars = ax2.bar(conditions, mean_ms, color="#f39c12")
-for b, v in zip(bars, mean_ms):
-    ax2.text(b.get_x() + b.get_width()/2, v + max(mean_ms)*0.02,
-             f"{v} ms", ha="center", fontsize=9)
-ax2.set_ylabel("Mean checkout request time (ms)", fontsize=12)
-ax2.set_title("Latency per condition", fontsize=13)
-ax2.set_xticks(range(len(conditions)))
-ax2.set_xticklabels(conditions, fontsize=9)
-ax2.grid(axis="y", alpha=0.3)
-
-plt.tight_layout()
-plt.savefig(OUT / "captcha_rq3_outcome.jpg", dpi=180, format="jpg", pil_kwargs={"quality": 95})
-plt.close()
-print("✓ captcha_rq3_outcome.jpg")
-
 print(f"\nSaved 3 charts to: {OUT}")
