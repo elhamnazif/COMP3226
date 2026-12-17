@@ -141,6 +141,26 @@ Takes about 20 minutes with the stack up:
   uv run python evaluation/compare_checkout.py
   uv run --with matplotlib python evaluation/plot_checkout.py
 
+Rate limiting sweep (Jiyou, evaluation/rate_limit/)
+
+Tries refill rates 1, 5 and 10 and bursts 5 and 20 against a read-only API
+endpoint, normal and burst traffic, 5 repeats each, with the proxy's other
+parts off. PowerShell, from the repo root with the stack up:
+
+  powershell -ExecutionPolicy Bypass -File evaluation/rate_limit/run_api_sweep.ps1 -Python .venv/Scripts/python.exe
+
+The run used in the report is in
+evaluation/evidence/rate_limit/api_sweep_20261216T145321441Z.zip.
+API_SWEEP_README.md summarises it.
+
+CAPTCHA tests (Weng Xuan, evaluation/captcha/)
+
+sweep_one.ps1 and test_adaptive_captcha.ps1 raise a session's score with
+failed logins and then try to check out through the proxy. The Python scripts
+build rq3_evidence_table.csv, sweep_2d_matrix.csv and the captcha_* figures
+from the proxy logs in results/raw/proxy/. They use paths from Weng Xuan's
+laptop, so change PROXY_DIR / OUT / BASE at the top before running.
+
 Bots (evaluation/bots/)
 
 Every bot takes --base-url (default http://127.0.0.1:3000, the unprotected

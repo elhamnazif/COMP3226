@@ -1,7 +1,7 @@
 # Start proxy with adaptive + CAPTCHA (manual: run in terminal 1)
 # $env:BLOCK="0"; $env:SCORING="1"; $env:CAPTCHA="1"; $env:RATE_LIMIT="1"; $env:RL_ADAPTIVE="1"
-# $env:TURNSTILE_SITE_KEY="0x4AAAAAAGT47T4WytZhNgGO"
-# $env:TURNSTILE_SECRET_KEY="0x4AAAAAAGT47X2EMU9yNngFUocLzYT6pus"
+# $env:TURNSTILE_SITE_KEY="<your site key>"
+# $env:TURNSTILE_SECRET_KEY="<your secret key>"
 # python src\proxy.py
 
 $base = "http://127.0.0.1:8080"
