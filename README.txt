@@ -1,7 +1,7 @@
 COMP3226 - Bot or Not: Behavioural Bot Detection and Adaptive Rate Limiting
 Against Checkout Scalping
 
-Group: Yong You Shen, Jiyou Won, Goh Weng Xuan, Muhammad Elham Nazif
+Group 4: Yong You Shen, Jiyou Won, Goh Weng Xuan, Muhammad Elham Nazif
 
 Run all commands below from the repo root.
 
@@ -15,7 +15,7 @@ Our code and data:
   docker-compose.yml        Starts Juice Shop and the proxy
   target/                   Testbed scripts (precondition check and reset)
   src/                      Defensive middleware (reverse proxy)
-  detection/                Mouse model training
+  detection/                Mouse and request model training and evaluation
   evaluation/bots/          Attack and workload bots
   results/raw/<bot>/        Raw bot output, one timestamped file/folder per run
   pyproject.toml, uv.lock   Python dependencies (requirements.txt is exported
@@ -69,8 +69,8 @@ results/raw/proxy/<start time>.csv. On top of that:
   captcha.py         checks Cloudflare Turnstile tokens. Checkouts scoring
                      0.7+ get a challenge; passing it resets the rate limit.
                      Writes scoring 0.9+ are blocked
-  scoring.py         bot_score() is the highest of the rule score,
-                     telemetry.py and mouse_model.py
+  scoring.py         bot_score() is the highest of the rule score, the
+                     request RF, telemetry.py and mouse_model.py
   config.py          thresholds and rates
   mouse.py           receives mouse positions from every page (MouseReader
                      in proxy.py) and saves them to results/raw/mouse/
@@ -105,6 +105,12 @@ results/mouse_model.json. Features are in src/mouse_features.py.
 Graphs from those scores go in results/figures/:
 
   uv run --with matplotlib python detection/plot_mouse.py
+
+The request RF (Weng Xuan) is trained on evaluation/bot_detector/datasets/
+request_level/. This rebuilds the model the proxy loads,
+evaluation/bot_detector/models/request_rf_production.joblib:
+
+  uv run python evaluation/bot_detector/build_production_model.py
 
 Request model graphs come from a leave-one-run-out test of the request RF
 without the 3 features the proxy always sends as 0:
@@ -203,51 +209,3 @@ direct_api_purchase/20261124T*Z/ - 2 runs, 24 Nov (1 and 10 orders)
 mouse/20261209T040947Z.jsonl - mouse_bot runs used for training
 mouse/human/ - group's manual shopping sessions used for training
 mouse_live_test/ - mouse_bot runs through the proxy with the model on, 12 Dec
-
-MouseReader
-
-Mouse movement reader has been appended to the additional <script\> that gets injected to juice-shop (The INJECTED_HTML in proxy.py)
-
-To use:
-```
-const reader = new MouseReader();
-reader.startRead();
-```
-to start recording mouse movements.
-
-To end recording and POST the results to some API:
-```
-reader.PostNStop("http://localhost:8000");
-```
-POST sends a json with the following format:
-```
-{
-    width: <Viewport width>,
-    height: <Viewport height>,
-    points: [{
-        rawx: <Viewport x pos>,
-        rawy: <Viewport y pos>,
-        scrollX: <How far right has been scrolled>,
-        scrollY: <How far down has been scrolled>,
-        x: rawx + scrollX,
-        y: rawy + scrollY,
-        t: <time recording was taken>
-    }]
-}
-```
-
-MouseReader by default polls every 1 second. This can be changed on instantiation:
-```
-const reader = new MouseReader(tick=5); //Poll every 5 seconds
-```
-
-If scrolling is not properly recorded, it might be because the scroll pane is different. Currently it seems as though all pages share the same scroll object:
-```
-document.getElementsByClassName("mat-drawer-content mat-sidenav-content")[0]
-```
-but if it changes, set the 'scrollObj' property:
-```
-reader.scrollObj = <insert reference to obj>
-```
-
-Read more in INJECTED_HTML in proxy.py

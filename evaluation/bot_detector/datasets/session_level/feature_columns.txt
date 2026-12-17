@@ -1,6 +1,0 @@
-product_browse_count
-cart_view_count
-cart_add_count
-cart_remove_count
-cart_update_count
-checkout_submit_count
