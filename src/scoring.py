@@ -308,11 +308,15 @@ def request_rf_score(session):
 # Override bot_score to blend rule + RF
 _original_bot_score = bot_score
 
+# latest score from each detector per session, the proxy logs these
+parts = {}
+
 def bot_score(session):
     rule = rule_score(session)
     rf = request_rf_score(session)
     tele = telemetry.score(session)
-    mouse = mouse_model.score(session)
+    mouse = round(mouse_model.score(session), 3)
+    parts[session] = {"rule_score": rule, "rf_score": rf, "telemetry_score": tele, "mouse_score": mouse}
     return round(max(rule, rf, tele, mouse), 3)
 
 # Eager-load RF at import so proxy startup confirms model availability.

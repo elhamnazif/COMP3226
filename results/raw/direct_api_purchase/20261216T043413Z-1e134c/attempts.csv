@@ -1,0 +1,4 @@
+utc,attempt,test_account,basket_id,product_ids,cart_quantity,checkout_http_status,checkout_elapsed_ms,order_confirmation,result,basket_empty_after,stock_before,stock_after,elapsed_seconds,detail
+2026-12-16T04:34:13.584673+00:00,1,api-buyer-b841c07351ea8093@example.com,7,"4,51",2,200,197.828,8829-33e9406befe29272,ORDER_VERIFIED,True,"{""4"": 97, ""51"": 93}","{""4"": 96, ""51"": 92}",0.402,
+2026-12-16T04:34:14.986998+00:00,2,api-buyer-b841c07351ea8093@example.com,7,"4,51",2,200,112.59,8829-c256cbb5464c2167,ORDER_VERIFIED,True,"{""4"": 96, ""51"": 92}","{""4"": 95, ""51"": 91}",0.326,
+2026-12-16T04:34:16.313730+00:00,3,api-buyer-b841c07351ea8093@example.com,7,"4,51",2,200,98.13,8829-13f2f183aa02e3d8,ORDER_VERIFIED,True,"{""4"": 95, ""51"": 91}","{""4"": 94, ""51"": 90}",0.379,

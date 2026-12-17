@@ -1,0 +1,31 @@
+{
+  "promotionalAmount": "0",
+  "paymentId": null,
+  "addressId": null,
+  "orderId": "04df-8fbc5bdec9b76644",
+  "delivered": false,
+  "email": "*p*-b*y*r-3d56c*5*7*28f*c9@*x*mpl*.c*m",
+  "totalPrice": 5.28,
+  "products": [
+    {
+      "quantity": 1,
+      "id": 54,
+      "name": "Elderflower Cordial (500ml)",
+      "price": 3.29,
+      "total": 3.29,
+      "bonus": 0
+    },
+    {
+      "quantity": 1,
+      "id": 1,
+      "name": "Apple Juice (1000ml)",
+      "price": 1.99,
+      "total": 1.99,
+      "bonus": 0
+    }
+  ],
+  "bonus": 0,
+  "deliveryPrice": 0,
+  "eta": "5",
+  "_id": "EjiMf8qMTA2r88oBR"
+}

@@ -1,0 +1,7 @@
+timestamp,session,basket_id,product_id,action,status_code,response_ms,order_confirmation,response_body
+2026-12-16T12:36:34.383501,Session-1,7,42,ADD PRODUCT,200,49.3,,"{""status"":""success"",""data"":{""id"":9,""ProductId"":42,""BasketId"":""7"",""quantity"":1,""updatedAt"":""2026-12-16T04:36:34.364Z"",""createdAt"":""2026-12-16T04:36:34.364Z""}}"
+2026-12-16T12:36:34.406745,Session-2,8,42,ADD PRODUCT,200,72.48,,"{""status"":""success"",""data"":{""id"":10,""ProductId"":42,""BasketId"":""8"",""quantity"":1,""updatedAt"":""2026-12-16T04:36:34.364Z"",""createdAt"":""2026-12-16T04:36:34.364Z""}}"
+2026-12-16T12:36:34.421665,Session-3,9,42,ADD PRODUCT,200,87.52,,"{""status"":""success"",""data"":{""id"":11,""ProductId"":42,""BasketId"":""9"",""quantity"":1,""updatedAt"":""2026-12-16T04:36:34.365Z"",""createdAt"":""2026-12-16T04:36:34.365Z""}}"
+2026-12-16T12:36:34.765178,Session-3,9,42,CHECKOUT,200,343.42,74a4-30896ebd97da048d,"{""orderConfirmation"":""74a4-30896ebd97da048d""}"
+2026-12-16T12:36:34.784180,Session-1,7,42,CHECKOUT,200,362.33,9ef3-09781de0b2ad27eb,"{""orderConfirmation"":""9ef3-09781de0b2ad27eb""}"
+2026-12-16T12:36:34.815041,Session-2,8,42,CHECKOUT,200,393.24,715a-4839d92eb526467c,"{""orderConfirmation"":""715a-4839d92eb526467c""}"

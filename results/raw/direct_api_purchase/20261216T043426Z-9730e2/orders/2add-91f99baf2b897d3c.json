@@ -1,0 +1,31 @@
+{
+  "promotionalAmount": "0",
+  "paymentId": null,
+  "addressId": null,
+  "orderId": "2add-91f99baf2b897d3c",
+  "delivered": false,
+  "email": "*p*-b*y*r-6bd5c3ddc18d3*07@*x*mpl*.c*m",
+  "totalPrice": 6.48,
+  "products": [
+    {
+      "quantity": 1,
+      "id": 51,
+      "name": "Berry Juice (1000ml)",
+      "price": 3.49,
+      "total": 3.49,
+      "bonus": 0
+    },
+    {
+      "quantity": 1,
+      "id": 30,
+      "name": "Carrot Juice (1000ml)",
+      "price": 2.99,
+      "total": 2.99,
+      "bonus": 0
+    }
+  ],
+  "bonus": 0,
+  "deliveryPrice": 0,
+  "eta": "5",
+  "_id": "5bNnqHEJagWZshNDY"
+}

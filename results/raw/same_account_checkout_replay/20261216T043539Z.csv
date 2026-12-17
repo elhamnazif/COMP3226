@@ -1,0 +1,4 @@
+request_number,status_code,response_time_ms,order_confirmation,response_body,timestamp
+1,200,357.55,196a-0d29bba3db0e1dba,"{""orderConfirmation"":""196a-0d29bba3db0e1dba""}",2026-12-16T12:35:40.191354
+2,200,390.52,196a-19523c8db6d6fbdf,"{""orderConfirmation"":""196a-19523c8db6d6fbdf""}",2026-12-16T12:35:40.224333
+3,200,391.73,196a-6c4a7fb35605b013,"{""orderConfirmation"":""196a-6c4a7fb35605b013""}",2026-12-16T12:35:40.225381

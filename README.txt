@@ -112,6 +112,22 @@ without the 3 features the proxy always sends as 0:
   uv run python detection/eval_request.py
   uv run --with matplotlib python detection/plot_request.py
 
+To check what the saved and retrained request RF would score live, this
+replays logged human and mouse_bot proxy sessions through the proxy's scoring
+code and saves results/request_replay.json:
+
+  uv run python detection/replay_request.py
+
+Checkout comparison
+
+Runs each bot that places orders 3 times against Juice Shop directly and 3
+times through the proxy, resetting before every run. Orders are counted with
+Juice Shop's accountant account. Results go in results/checkout_comparison.csv.
+Takes about 20 minutes with the stack up:
+
+  uv run python evaluation/compare_checkout.py
+  uv run --with matplotlib python evaluation/plot_checkout.py
+
 Bots (evaluation/bots/)
 
 Every bot takes --base-url (default http://127.0.0.1:3000, the unprotected

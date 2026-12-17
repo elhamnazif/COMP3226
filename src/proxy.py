@@ -41,6 +41,7 @@ LOG_FIELDS = [
     "captcha_enabled", "scoring_enabled", "block_enabled", "checkout_guard_enabled",
     "rate_limit_checked", "rate_limit_allowed", "rate_limit_reason",
     "effective_rate", "tokens_remaining", "retry_after", "rate", "burst", "captcha_always",
+    "rule_score", "rf_score", "telemetry_score", "mouse_score",
 ]
 
 
@@ -887,6 +888,8 @@ async def handle(request):
         if config.SCORING
         else 0.0
     )
+    # copied now so a request from the same session can't change them before logging
+    parts = dict(scoring.parts.get(session, {})) if config.SCORING else {}
 
     rate_key = f"ip-{request.remote or 'unknown'}"
     try:
@@ -1039,6 +1042,7 @@ async def handle(request):
         "tokens_remaining": "" if decision is None else decision.remaining,
         "retry_after": "" if decision is None else decision.retry_after,
         "rate": config.RATE, "burst": config.BURST, "captcha_always": int(config.CAPTCHA_ALWAYS),
+        **parts,
     })
     request.app["log"].writerow({**event, "path": request.path})
     scoring.on_request(event)

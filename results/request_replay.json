@@ -1,0 +1,22 @@
+{
+ "human_saved": {
+  "requests": 1346,
+  "over_captcha": 0,
+  "max": 0.012
+ },
+ "human_retrained": {
+  "requests": 1346,
+  "over_captcha": 1293,
+  "max": 1.0
+ },
+ "mouse_bot_saved": {
+  "requests": 1273,
+  "over_captcha": 0,
+  "max": 0.016
+ },
+ "mouse_bot_retrained": {
+  "requests": 1273,
+  "over_captcha": 1233,
+  "max": 1.0
+ }
+}

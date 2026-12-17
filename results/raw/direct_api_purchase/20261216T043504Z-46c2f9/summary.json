@@ -1,0 +1,16 @@
+{
+  "bot_version": "1.0",
+  "base_url": "http://127.0.0.1:8080",
+  "configured_runs": 3,
+  "attempts_recorded": 3,
+  "confirmed_orders": 2,
+  "verified_orders": 2,
+  "order_ids": [
+    "b090-0fccd84c877a4096",
+    "b090-d7f13d47eecfccbf"
+  ],
+  "verified_units": 4,
+  "script_elapsed_seconds": 3.349,
+  "mean_verified_attempt_seconds": 0.485,
+  "mean_checkout_response_ms": 222.016
+}

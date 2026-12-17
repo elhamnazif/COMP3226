@@ -1,0 +1,4 @@
+utc,attempt,test_account,basket_id,product_ids,cart_quantity,checkout_http_status,checkout_elapsed_ms,order_confirmation,result,basket_empty_after,stock_before,stock_after,elapsed_seconds,detail
+2026-12-16T04:35:04.763599+00:00,1,api-buyer-9c60ded1c2d4efbd@example.com,7,"18,16",2,200,288.4,b090-0fccd84c877a4096,ORDER_VERIFIED,True,"{""18"": 99, ""16"": 94}","{""18"": 98, ""16"": 93}",0.573,
+2026-12-16T04:35:06.337600+00:00,2,api-buyer-9c60ded1c2d4efbd@example.com,7,"18,16",2,200,155.632,b090-d7f13d47eecfccbf,ORDER_VERIFIED,True,"{""18"": 98, ""16"": 93}","{""18"": 97, ""16"": 92}",0.398,
+2026-12-16T04:35:07.736257+00:00,3,api-buyer-9c60ded1c2d4efbd@example.com,7,"18,16",2,,,,ORDER_OUTCOME_UNKNOWN,,"{""18"": 97, ""16"": 92}",,0.17,POST /rest/basket/7/checkout: HTTP 403

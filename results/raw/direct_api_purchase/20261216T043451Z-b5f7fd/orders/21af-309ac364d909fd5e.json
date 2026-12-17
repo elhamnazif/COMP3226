@@ -1,0 +1,31 @@
+{
+  "promotionalAmount": "0",
+  "paymentId": null,
+  "addressId": null,
+  "orderId": "21af-309ac364d909fd5e",
+  "delivered": false,
+  "email": "*p*-b*y*r-46f34b61*801dd1c@*x*mpl*.c*m",
+  "totalPrice": 9.98,
+  "products": [
+    {
+      "quantity": 1,
+      "id": 21,
+      "name": "Woodruff Syrup \"Forest Master X-Treme\"",
+      "price": 6.99,
+      "total": 6.99,
+      "bonus": 1
+    },
+    {
+      "quantity": 1,
+      "id": 2,
+      "name": "Orange Juice (1000ml)",
+      "price": 2.99,
+      "total": 2.99,
+      "bonus": 0
+    }
+  ],
+  "bonus": 1,
+  "deliveryPrice": 0,
+  "eta": "5",
+  "_id": "zNaTu2z6Zrc9CqB7Z"
+}

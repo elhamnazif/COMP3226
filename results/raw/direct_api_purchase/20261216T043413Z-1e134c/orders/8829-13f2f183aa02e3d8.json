@@ -1,0 +1,31 @@
+{
+  "promotionalAmount": "0",
+  "paymentId": null,
+  "addressId": null,
+  "orderId": "8829-13f2f183aa02e3d8",
+  "delivered": false,
+  "email": "*p*-b*y*r-b841c07351**8093@*x*mpl*.c*m",
+  "totalPrice": 8.48,
+  "products": [
+    {
+      "quantity": 1,
+      "id": 4,
+      "name": "Raspberry Juice (1000ml)",
+      "price": 4.99,
+      "total": 4.99,
+      "bonus": 0
+    },
+    {
+      "quantity": 1,
+      "id": 51,
+      "name": "Berry Juice (1000ml)",
+      "price": 3.49,
+      "total": 3.49,
+      "bonus": 0
+    }
+  ],
+  "bonus": 0,
+  "deliveryPrice": 0,
+  "eta": "5",
+  "_id": "hFsCmXdMWyo7hfGr5"
+}

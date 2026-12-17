@@ -1,0 +1,17 @@
+{
+  "bot_version": "1.0",
+  "base_url": "http://127.0.0.1:3000",
+  "configured_runs": 3,
+  "attempts_recorded": 3,
+  "confirmed_orders": 3,
+  "verified_orders": 3,
+  "order_ids": [
+    "8829-33e9406befe29272",
+    "8829-c256cbb5464c2167",
+    "8829-13f2f183aa02e3d8"
+  ],
+  "verified_units": 6,
+  "script_elapsed_seconds": 3.281,
+  "mean_verified_attempt_seconds": 0.369,
+  "mean_checkout_response_ms": 136.183
+}

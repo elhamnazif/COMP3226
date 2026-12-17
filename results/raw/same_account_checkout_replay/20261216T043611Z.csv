@@ -1,0 +1,4 @@
+request_number,status_code,response_time_ms,order_confirmation,response_body,timestamp
+1,409,17.26,,"{""error"": ""checkout already in progress""}",2026-12-16T12:36:11.933461
+2,409,24.12,,"{""error"": ""checkout already in progress""}",2026-12-16T12:36:11.940278
+3,200,271.32,23bc-a96893b8e7de9482,"{""orderConfirmation"":""23bc-a96893b8e7de9482""}",2026-12-16T12:36:12.187387

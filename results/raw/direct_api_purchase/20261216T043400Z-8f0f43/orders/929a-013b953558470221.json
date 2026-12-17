@@ -1,0 +1,31 @@
+{
+  "promotionalAmount": "0",
+  "paymentId": null,
+  "addressId": null,
+  "orderId": "929a-013b953558470221",
+  "delivered": false,
+  "email": "*p*-b*y*r-05b3c70139*04818@*x*mpl*.c*m",
+  "totalPrice": 6.98,
+  "products": [
+    {
+      "quantity": 1,
+      "id": 5,
+      "name": "Lemon Juice (500ml)",
+      "price": 2.99,
+      "total": 2.99,
+      "bonus": 0
+    },
+    {
+      "quantity": 1,
+      "id": 29,
+      "name": "Strawberry Juice (500ml)",
+      "price": 3.99,
+      "total": 3.99,
+      "bonus": 0
+    }
+  ],
+  "bonus": 0,
+  "deliveryPrice": 0,
+  "eta": "5",
+  "_id": "cqAZbx8THxfX3y2gg"
+}

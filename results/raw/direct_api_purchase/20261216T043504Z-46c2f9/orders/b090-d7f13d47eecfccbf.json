@@ -1,0 +1,31 @@
+{
+  "promotionalAmount": "0",
+  "paymentId": null,
+  "addressId": null,
+  "orderId": "b090-d7f13d47eecfccbf",
+  "delivered": false,
+  "email": "*p*-b*y*r-9c60d*d1c2d4*fbd@*x*mpl*.c*m",
+  "totalPrice": 26.979999999999997,
+  "products": [
+    {
+      "quantity": 1,
+      "id": 18,
+      "name": "OWASP Juice Shop Mug",
+      "price": 21.99,
+      "total": 21.99,
+      "bonus": 2
+    },
+    {
+      "quantity": 1,
+      "id": 16,
+      "name": "OWASP Juice Shop Sticker Single",
+      "price": 4.99,
+      "total": 4.99,
+      "bonus": 0
+    }
+  ],
+  "bonus": 2,
+  "deliveryPrice": 0,
+  "eta": "5",
+  "_id": "eziCw5XTbvYJb3xGo"
+}

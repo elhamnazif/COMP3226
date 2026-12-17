@@ -1,0 +1,37 @@
+bot,defence,trial,orders,seconds,exit_code,score,caught_by,actions
+direct_api_purchase,none,1,3,3.3,0,,,
+direct_api_purchase,none,2,3,3.4,0,,,
+direct_api_purchase,none,3,3,3.3,0,,,
+direct_api_purchase,proxy,1,3,3.6,0,0.8,telemetry,
+direct_api_purchase,proxy,2,3,3.6,0,0.8,telemetry,
+direct_api_purchase,proxy,3,2,3.5,1,0.8,telemetry,captcha_required 403 x1
+same_account_checkout_replay,none,1,3,0.9,0,,,
+same_account_checkout_replay,none,2,3,0.8,0,,,
+same_account_checkout_replay,none,3,3,0.7,0,,,
+same_account_checkout_replay,proxy,1,1,0.6,0,0.1,rule,duplicate_checkout 409 x2
+same_account_checkout_replay,proxy,2,1,0.8,0,0.1,rule,duplicate_checkout 409 x2
+same_account_checkout_replay,proxy,3,1,0.6,0,0.1,rule,duplicate_checkout 409 x2
+multi_session_scalping,none,1,3,0.9,0,,,
+multi_session_scalping,none,2,3,1.1,0,,,
+multi_session_scalping,none,3,3,1.1,0,,,
+multi_session_scalping,proxy,1,1,1.0,0,0.0,,out_of_stock 409 x2
+multi_session_scalping,proxy,2,1,1.0,0,0.0,,out_of_stock 409 x2
+multi_session_scalping,proxy,3,1,0.9,0,0.0,,out_of_stock 409 x2
+browser_bot,none,1,1,36.3,0,,,
+browser_bot,none,2,1,34.5,0,,,
+browser_bot,none,3,1,35.1,0,,,
+browser_bot,proxy,1,0,34.0,0,0.8,telemetry,captcha_required 403 x1
+browser_bot,proxy,2,0,34.1,0,0.8,telemetry,captcha_required 403 x1
+browser_bot,proxy,3,0,34.6,0,0.8,telemetry,captcha_required 403 x1
+mouse_bot_straight,none,1,1,11.8,0,,,
+mouse_bot_straight,none,2,1,12.8,0,,,
+mouse_bot_straight,none,3,1,13.0,0,,,
+mouse_bot_straight,proxy,1,0,11.4,0,0.924,mouse,captcha_required 403 x1
+mouse_bot_straight,proxy,2,0,20.4,0,0.985,mouse,delayed 200 x2 delayed 304 x2 delayed 201 x2 captcha_required 403 x1
+mouse_bot_straight,proxy,3,0,13.0,0,0.978,mouse,captcha_required 403 x1
+mouse_bot_humanjs,none,1,1,20.6,0,,,
+mouse_bot_humanjs,none,2,1,19.2,0,,,
+mouse_bot_humanjs,none,3,1,18.5,0,,,
+mouse_bot_humanjs,proxy,1,0,16.1,0,0.789,mouse,captcha_required 403 x1
+mouse_bot_humanjs,proxy,2,0,16.9,0,0.928,mouse,captcha_required 403 x1
+mouse_bot_humanjs,proxy,3,0,16.3,0,0.903,mouse,captcha_required 403 x1
