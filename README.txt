@@ -34,7 +34,7 @@ Mapping to the brief's archive structure
   evaluation/benchmark.sh  evaluation/benchmark.py (Python, not shell)
   evaluation/evaluate.py   one script per result: detection/eval_request.py,
                            detection/train_mouse.py, detection/plot_*.py,
-                           evaluation/plot_checkout.py
+                           evaluation/evaluate.py
   evaluation/results/      evaluation/results/
 
 Setup
@@ -155,7 +155,7 @@ Juice Shop's accountant account. Results go in evaluation/results/checkout_compa
 Takes about 20 minutes with the stack up:
 
   uv run python evaluation/benchmark.py
-  uv run --with matplotlib python evaluation/plot_checkout.py
+  uv run --with matplotlib python evaluation/evaluate.py
 
 Rate limiting sweep (Jiyou, evaluation/rate_limit/)
 
