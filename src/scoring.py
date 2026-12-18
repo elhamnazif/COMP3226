@@ -264,8 +264,31 @@ def request_rf_score(session):
     counts = shopping_actions.get(session, {})
     n = len(reqs)
     routes_seen = len({p for _, _, p in reqs})
-    actions_seen = len({_classify_shopping_action(m, p) or "other"
-                        for _, m, p in reqs})
+
+    # Build the action sequence for repetition features (after Fix A, reqs
+    # already contains only mapped shopping routes so this matches training).
+    seq = [_classify_shopping_action(m, p) or "other" for _, m, p in reqs]
+    actions_seen = len(set(seq))
+
+    # consecutive_route_repeat_ratio — fraction of adjacent same-action pairs
+    if n >= 2:
+        same_adj = sum(1 for i in range(1, n) if seq[i] == seq[i - 1])
+        consec_ratio = same_adj / (n - 1)
+    else:
+        consec_ratio = 0.0
+
+    # action_trigram_repeat_ratio — fraction of 3-windows repeating an earlier window
+    if n >= 3:
+        trigrams = [tuple(seq[i:i + 3]) for i in range(n - 2)]
+        seen, repeats = set(), 0
+        for tg in trigrams:
+            if tg in seen:
+                repeats += 1
+            else:
+                seen.add(tg)
+        trigram_ratio = repeats / len(trigrams)
+    else:
+        trigram_ratio = 0.0
 
     feat = {
         "requests_last_60s":   recent_60,
@@ -278,8 +301,8 @@ def request_rf_score(session):
         "gap_std_last_20_s":    float(np.std(last_20)),
         "unique_routes_so_far": routes_seen,
         "unique_actions_so_far": actions_seen,
-        "consecutive_route_repeat_ratio": 0.0,
-        "action_trigram_repeat_ratio":    0.0,
+        "consecutive_route_repeat_ratio": round(consec_ratio, 4),
+        "action_trigram_repeat_ratio":    round(trigram_ratio, 4),
         "product_browse_count":  counts.get("product_browse", 0),
         "cart_view_count":       counts.get("cart_view", 0),
         "cart_add_count":        counts.get("cart_add", 0),
