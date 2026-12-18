@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 from pathlib import Path
 
-OUT = Path(r"C:\Users\Lenovo\COMP3226\results\figures")
+OUT = Path(r"C:\Users\Lenovo\COMP3226\evaluation\results\figures")
 OUT.mkdir(parents=True, exist_ok=True)
 
 plt.rcParams.update({

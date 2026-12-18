@@ -433,7 +433,7 @@ def current_session_counts(events_path, labels_path, mapped_types):
 
 def recover_legacy(args):
     if not args.raw.is_dir():
-        raise ValueError("--raw must be the existing results/raw directory.")
+        raise ValueError("--raw must be the existing evaluation/results/raw directory.")
     if (args.events is None) != (args.labels is None):
         raise ValueError("Supply --events and --labels together to include current captures.")
     rules = read_route_rules(args.route_map)
@@ -510,7 +510,7 @@ def main():
     features.add_argument("--output", required=True, type=Path)
     features.set_defaults(run=export_features)
     recover = commands.add_parser("recover", help="Recover action counts from saved bot results.")
-    recover.add_argument("--raw", required=True, type=Path, help="Existing repository results/raw directory.")
+    recover.add_argument("--raw", required=True, type=Path, help="Existing repository evaluation/results/raw directory.")
     recover.add_argument("--route-map", required=True, type=Path)
     recover.add_argument("--events", type=Path, help="Optional current normalized proxy request events.")
     recover.add_argument("--labels", type=Path, help="Optional current session label manifest.")

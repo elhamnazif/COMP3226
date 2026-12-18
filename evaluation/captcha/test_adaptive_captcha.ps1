@@ -2,7 +2,7 @@
 # $env:BLOCK="0"; $env:SCORING="1"; $env:CAPTCHA="1"; $env:RATE_LIMIT="1"; $env:RL_ADAPTIVE="1"
 # $env:TURNSTILE_SITE_KEY="<your site key>"
 # $env:TURNSTILE_SECRET_KEY="<your secret key>"
-# python src\proxy.py
+# python src\prototype.py
 
 $base = "http://127.0.0.1:8080"
 $email = "adaptcap@test.com"; $pw = "AdaptPass123"
@@ -36,4 +36,4 @@ try {
 }
 
 # Read latest CSV checkout row
-python -c "import pandas as pd, glob, os; f=sorted(glob.glob('results/raw/proxy/*.csv'), key=os.path.getmtime)[-1]; d=pd.read_csv(f); co=d[d['path'].str.contains('/checkout',na=False)]; print('FILE:', os.path.basename(f)); print(co[['session','status','score','action']].tail(1).to_string(index=False))"
+python -c "import pandas as pd, glob, os; f=sorted(glob.glob('evaluation/results/raw/proxy/*.csv'), key=os.path.getmtime)[-1]; d=pd.read_csv(f); co=d[d['path'].str.contains('/checkout',na=False)]; print('FILE:', os.path.basename(f)); print(co[['session','status','score','action']].tail(1).to_string(index=False))"

@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"src"))
 import config
-import proxy
+import prototype as proxy
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from limiter import AdmissionLimiter as Limiter

@@ -31,8 +31,8 @@ services:
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY}
       # ---------------------------------
     volumes:
-      - ./results/raw/proxy:/logs
-      - ./results/raw/mouse:/mouse
+      - ./evaluation/results/raw/proxy:/logs
+      - ./evaluation/results/raw/mouse:/mouse
     depends_on:
       juice-shop:
         condition: service_healthy

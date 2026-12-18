@@ -12,7 +12,7 @@ THRESHOLDS = {
 }
 
 rows = []
-for f in glob.glob("results/raw/proxy/*.csv"):
+for f in glob.glob("evaluation/results/raw/proxy/*.csv"):
     stem = os.path.basename(f).replace(".csv", "")
     if stem not in THRESHOLDS:
         continue

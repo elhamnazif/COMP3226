@@ -14,9 +14,9 @@ import scoring  # noqa: E402
 from build_production_model import BOT, HUMAN, add_engineered_features  # noqa: E402
 from eval_request import FEATS, new_model  # noqa: E402
 
-OUT = ROOT / "results" / "request_replay.json"
+OUT = ROOT / "evaluation" / "results" / "request_replay.json"
 LOGS = {
-    # the group's manual shopping sessions, same ones as results/raw/mouse/human/
+    # the group's manual shopping sessions, same ones as evaluation/results/raw/mouse/human/
     "human": ["20261210T120633Z.csv", "20261211T020756Z.csv", "20261211T031601Z.csv"],
     "mouse_bot": ["20261209T040947Z.csv"],
 }
@@ -33,7 +33,7 @@ def replay(log, bundle):
     scoring.all_requests.clear()
     scoring.shopping_actions.clear()
     scores = []
-    with open(ROOT / "results" / "raw" / "proxy" / log, newline="") as f:
+    with open(ROOT / "evaluation" / "results" / "raw" / "proxy" / log, newline="") as f:
         for r in csv.DictReader(f):
             if not r["session"].startswith("user-"):
                 continue

@@ -1,6 +1,6 @@
 import pandas as pd, glob, os
 
-PROXY_DIR = r"C:\Users\Lenovo\COMP3226\results\raw\proxy"
+PROXY_DIR = r"C:\Users\Lenovo\COMP3226\evaluation\results\raw\proxy"
 
 # Known test IDs → CSV filename prefix/substring
 TEST_MAP = {

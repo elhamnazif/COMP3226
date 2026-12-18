@@ -19,8 +19,6 @@ HUMAN = BASE / "datasets/request_level/request_features_labelled.csv"
 BOT = BASE / "datasets/request_level/bot_request_features_labelled.csv"
 FEATFILE = BASE / "datasets/request_level/feature_columns.txt"
 
-# keeps other_shopping_count so this builds the model the proxy ships with.
-# detection/eval_request.py tests it without the leaky features
 BASE_FEATS = [
     l.strip() for l in FEATFILE.read_text().splitlines()
     if l.strip() and l.strip() != "other_shopping_count"

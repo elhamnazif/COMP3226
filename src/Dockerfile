@@ -5,4 +5,4 @@ ENV PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY *.py .
 COPY models/ models/
-CMD ["python", "proxy.py"]
+CMD ["python", "prototype.py"]

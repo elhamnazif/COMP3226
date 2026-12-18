@@ -8,7 +8,7 @@ p.add_argument("--output", required=True)
 args = p.parse_args()
 rows = []
 fields = None
-for path in Path("results/raw/proxy").glob("*.csv"):
+for path in Path("evaluation/results/raw/proxy").glob("*.csv"):
     with path.open(newline="", encoding="utf-8") as stream:
         reader = csv.DictReader(stream)
         selected = [r for r in reader if r.get("run_id") == args.run_id]
@@ -16,7 +16,7 @@ for path in Path("results/raw/proxy").glob("*.csv"):
             fields = reader.fieldnames
             rows.extend(selected)
 if not rows:
-    raise SystemExit("No server rows for this run ID. Check results/raw/proxy volume and deployed code.")
+    raise SystemExit("No server rows for this run ID. Check evaluation/results/raw/proxy volume and deployed code.")
 with Path(args.output).open("w", newline="", encoding="utf-8") as stream:
     writer = csv.DictWriter(stream, fields)
     writer.writeheader()

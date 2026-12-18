@@ -26,7 +26,7 @@ print("=" * 80)
 
 # Read latest adaptive CSV if present
 adaptive_csv = None
-for f in sorted(glob.glob(os.path.join(BASE, "results/raw/proxy/*.csv")), key=os.path.getmtime, reverse=True):
+for f in sorted(glob.glob(os.path.join(BASE, "evaluation/results/raw/proxy/*.csv")), key=os.path.getmtime, reverse=True):
     d = pd.read_csv(f)
     if "adaptive_enabled" in d.columns and len(d) and d["adaptive_enabled"].iloc[0] == 1:
         adaptive_csv = f

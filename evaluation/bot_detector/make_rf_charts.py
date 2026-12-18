@@ -5,7 +5,7 @@ Generate 4 request-RF charts in the same format as the mouse-RF charts:
   3. rf_confusion_matrices.png - per-request vs per-session confusion matrices
   4. rf_feature_importance.png - top-12 feature importances (blue bar chart)
 
-Saves to: results/figures/
+Saves to: evaluation/results/figures/
 """
 from pathlib import Path
 import warnings
@@ -21,7 +21,7 @@ from sklearn.model_selection import LeaveOneGroupOut
 from sklearn.metrics import confusion_matrix, f1_score
 
 BASE = Path(__file__).resolve().parent
-OUT = BASE.parents[1] / "results" / "figures"
+OUT = BASE.parents[1] / "evaluation" / "results" / "figures"
 OUT.mkdir(exist_ok=True)
 
 HUMAN = BASE / "datasets/request_level/request_features_labelled.csv"

@@ -55,7 +55,7 @@ try {
         $runPath = $runDirs[0].FullName
         & docker @composeArgs logs --no-color proxy | Out-File (Join-Path $runPath "proxy_console.txt") -Encoding utf8
         if ($LASTEXITCODE -ne 0) { throw "Could not capture proxy console." }
-        $serverLog = Get-ChildItem results/raw/proxy -Filter *.csv | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        $serverLog = Get-ChildItem evaluation/results/raw/proxy -Filter *.csv | Sort-Object LastWriteTime -Descending | Select-Object -First 1
         if (!$serverLog) { throw "No proxy request CSV found." }
         Copy-Item $serverLog.FullName (Join-Path $runPath "server_requests.csv")
         $proxyId = & docker @composeArgs ps -q proxy

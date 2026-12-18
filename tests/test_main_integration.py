@@ -15,7 +15,7 @@ sys.path.insert(0,str(ROOT/'src'))
 import config
 import limiter as rate_module
 import mouse
-import proxy
+import prototype as proxy
 import scoring
 from aiohttp import web
 from aiohttp.test_utils import TestClient,TestServer

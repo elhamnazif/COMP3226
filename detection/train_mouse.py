@@ -18,9 +18,9 @@ from mouse_features import FEATURES, features  # noqa: E402
 
 DATA = ROOT / "data" / "iliou"
 MODEL = ROOT / "src" / "models" / "mouse_rf.joblib"
-RESULTS = ROOT / "results" / "mouse_model.json"
-MOUSE_LOGS = ROOT / "results" / "raw" / "mouse"
-BOT_RUNS = ROOT / "results" / "raw" / "mouse_bot"
+RESULTS = ROOT / "evaluation" / "results" / "mouse_model.json"
+MOUSE_LOGS = ROOT / "evaluation" / "results" / "raw" / "mouse"
+BOT_RUNS = ROOT / "evaluation" / "results" / "raw" / "mouse_bot"
 NUMBER = re.compile(r"-?\d+")
 # phase 1 moves look like [x,y], phase 2 like [m(x,y)] mixed with clicks and keys
 MOVE = re.compile(r"(?:m\()?(-?\d+),(-?\d+)\)?")

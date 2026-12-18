@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "results" / "figures"
+OUT = ROOT / "evaluation" / "results" / "figures"
 
 BLUE, BOT = "#257de0", "#f47230"
 TEXT, MUTED, GRID = "#191919", "#666666", "#e5e5e5"
@@ -25,7 +25,7 @@ NAMES = {
     "mouse_bot_humanjs": "Mouse bot (HumanJS)",
 }
 
-with open(ROOT / "results" / "checkout_comparison.csv", newline="") as f:
+with open(ROOT / "evaluation" / "results" / "checkout_comparison.csv", newline="") as f:
     rows = list(csv.DictReader(f))
 runs = defaultdict(list)
 for r in rows:

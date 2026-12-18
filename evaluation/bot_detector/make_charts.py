@@ -1,11 +1,11 @@
 """
-Generate 4 RF presentation charts — saved to results/figures/.
+Generate 4 RF presentation charts — saved to evaluation/results/figures/.
 
 Output files (alongside friend's mouse_*.png in the same directory):
-  results/figures/rf_score_distribution.png
-  results/figures/rf_rate_limiter_timeline.png
-  results/figures/rf_latency_comparison.png
-  results/figures/rf_score_buildup.png
+  evaluation/results/figures/rf_score_distribution.png
+  evaluation/results/figures/rf_rate_limiter_timeline.png
+  evaluation/results/figures/rf_latency_comparison.png
+  evaluation/results/figures/rf_score_buildup.png
 """
 import pandas as pd, numpy as np
 import matplotlib.pyplot as plt
@@ -13,7 +13,7 @@ import joblib
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
-OUT = BASE.parents[1] / "results" / "figures"   # ← results/figures, next to mouse charts
+OUT = BASE.parents[1] / "evaluation" / "results" / "figures"   # ← evaluation/results/figures, next to mouse charts
 OUT.mkdir(exist_ok=True)
 
 # --- Load production RF ---
@@ -45,7 +45,7 @@ human_score = model.predict_proba(add_engineered(human)[FEATS].fillna(0).values)
 bot_score   = model.predict_proba(add_engineered(bot)[FEATS].fillna(0).values)[:, 1]
 
 # --- Load rapid_cart proxy evidence ---
-PROXY = BASE.parents[1] / "results/raw/proxy/20261213T154933Z.csv"
+PROXY = BASE.parents[1] / "evaluation/results/raw/proxy/20261213T154933Z.csv"
 proxy = pd.read_csv(PROXY)
 bot_sess = proxy[proxy.session.str.startswith("user-")].copy().reset_index(drop=True)
 bot_sess["seq"] = range(1, len(bot_sess) + 1)

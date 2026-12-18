@@ -24,7 +24,7 @@ import re
 import pandas as pd
 
 BASE = Path(__file__).resolve().parent
-RAW = BASE.parents[1] / "results" / "raw"
+RAW = BASE.parents[1] / "evaluation" / "results" / "raw"
 ROUTE_MAP = pd.read_csv(BASE / "route_map.csv")
 EVENT_COLS = ["session_id", "timestamp_utc", "arrival_seq", "action", "route"]
 

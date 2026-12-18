@@ -51,4 +51,4 @@ try {
 }
 
 Start-Sleep -Milliseconds 500
-python -c "import pandas as pd, glob, os; f=sorted(glob.glob('results/raw/proxy/*.csv'), key=os.path.getmtime)[-1]; d=pd.read_csv(f); co=d[d['path'].str.contains('/checkout',na=False)]; print('FILE:', os.path.basename(f)); print(co[['session','status','score','action']].tail(1).to_string(index=False))"
+python -c "import pandas as pd, glob, os; f=sorted(glob.glob('evaluation/results/raw/proxy/*.csv'), key=os.path.getmtime)[-1]; d=pd.read_csv(f); co=d[d['path'].str.contains('/checkout',na=False)]; print('FILE:', os.path.basename(f)); print(co[['session','status','score','action']].tail(1).to_string(index=False))"

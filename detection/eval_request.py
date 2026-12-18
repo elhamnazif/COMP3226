@@ -13,7 +13,7 @@ DATA = ROOT / "evaluation" / "bot_detector"
 sys.path.insert(0, str(DATA))
 from build_production_model import BASE_FEATS, add_engineered_features  # noqa: E402
 
-OUT = ROOT / "results" / "request_model.json"
+OUT = ROOT / "evaluation" / "results" / "request_model.json"
 
 # the proxy always sends 0 for these, and other_shopping_count is 0 for every
 # human row only because those routes were left out of the human data

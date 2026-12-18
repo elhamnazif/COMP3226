@@ -2,7 +2,7 @@
 
 Base reviewed: bdf0a44cd70f66d59048d87e71f4111ab6eddc77 (14 December 2026).
 
-This version starts from that GitHub main, not the older evaluated proxy. Only three existing files change: src/config.py (policy options), src/limiter.py (an additional IP admission limiter), and src/proxy.py (admission checks and decision logging). The 157 other tracked main files are unchanged, including session.py, scoring.py, mouse.py, mouse_model.py, mouse_features.py, CAPTCHA/checkout modules, Dockerfile, dependencies, model binaries and detector datasets. Browser JavaScript, mouse injection, forwarding, WebSocket handlers and main() registration are checked against the preservation manifest.
+This version starts from that GitHub main, not the older evaluated proxy. Only three existing files change: src/config.py (policy options), src/limiter.py (an additional IP admission limiter), and src/prototype.py (admission checks and decision logging). The 157 other tracked main files are unchanged, including session.py, scoring.py, mouse.py, mouse_model.py, mouse_features.py, CAPTCHA/checkout modules, Dockerfile, dependencies, model binaries and detector datasets. Browser JavaScript, mouse injection, forwarding, WebSocket handlers and main() registration are checked against the preservation manifest.
 
 ## Policy and retained behaviour
 

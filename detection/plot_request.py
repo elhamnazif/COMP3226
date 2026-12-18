@@ -5,8 +5,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-RESULTS = json.loads((ROOT / "results" / "request_model.json").read_text())
-OUT = ROOT / "results" / "figures"
+RESULTS = json.loads((ROOT / "evaluation" / "results" / "request_model.json").read_text())
+OUT = ROOT / "evaluation" / "results" / "figures"
 
 BLUE, BOT = "#257de0", "#f47230"
 TEXT, MUTED, GRID = "#191919", "#666666", "#e5e5e5"

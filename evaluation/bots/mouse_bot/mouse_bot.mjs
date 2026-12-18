@@ -190,7 +190,7 @@ clickthrough?.kill();
 // demo runs aren't training data
 if (args.checkout) process.exit(0);
 
-const dir = new URL("../../../results/raw/mouse_bot/", import.meta.url);
+const dir = new URL("../../results/raw/mouse_bot/", import.meta.url);
 mkdirSync(dir, { recursive: true });
 const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
 writeFileSync(new URL(`${stamp}.json`, dir), JSON.stringify({ base_url: BASE, sessions }, null, 2));

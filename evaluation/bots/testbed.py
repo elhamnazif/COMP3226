@@ -8,7 +8,7 @@ from urllib import error, parse, request
 
 DEFAULT_BASE_URL = "http://127.0.0.1:3000"
 REPO_ROOT = Path(__file__).resolve().parents[2]
-RESULTS_ROOT = REPO_ROOT / "results" / "raw"
+RESULTS_ROOT = REPO_ROOT / "evaluation" / "results" / "raw"
 
 # stops UnicodeEncodeError on Windows when printing names like "LEGO™"
 # https://stackoverflow.com/a/52372390

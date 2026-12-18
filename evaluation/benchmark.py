@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BOTS_DIR = ROOT / "evaluation" / "bots"
-OUT = ROOT / "results" / "checkout_comparison.csv"
+OUT = ROOT / "evaluation" / "results" / "checkout_comparison.csv"
 TARGETS = {"none": "http://127.0.0.1:3000", "proxy": "http://127.0.0.1:8080"}
 PY = sys.executable
 
@@ -54,7 +54,7 @@ def reset():
 
 
 def proxy_rows():
-    newest = max((ROOT / "results" / "raw" / "proxy").glob("*.csv"), key=os.path.getmtime)
+    newest = max((ROOT / "evaluation" / "results" / "raw" / "proxy").glob("*.csv"), key=os.path.getmtime)
     with open(newest, newline="") as f:
         return [r for r in csv.DictReader(f) if r["session"].startswith("user-")]
 

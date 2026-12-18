@@ -14,12 +14,28 @@ Third-party code:
 Our code and data:
   docker-compose.yml        Starts Juice Shop and the proxy
   target/                   Testbed scripts (precondition check and reset)
-  src/                      Defensive middleware (reverse proxy)
+  src/                      Defensive middleware (reverse proxy, prototype.py)
   detection/                Mouse and request model training and evaluation
   evaluation/bots/          Attack and workload bots
-  results/raw/<bot>/        Raw bot output, one timestamped file/folder per run
+  evaluation/benchmark.py   Checkout comparison, with and without the proxy
+  evaluation/results/       Results, figures and raw output (raw/<bot>/, one
+                            timestamped file/folder per run)
   pyproject.toml, uv.lock   Python dependencies (requirements.txt is exported
                             from uv.lock)
+
+Mapping to the brief's archive structure
+
+  src/prototype.py         src/prototype.py (the proxy)
+  src/config.py            src/config.py
+  src/utils.py             no single file, helpers live in each defence
+                           module (limiter.py, captcha.py, scoring.py, ...)
+  target/testbed_app.py    none, the target is the official Juice Shop image.
+                           target/ holds check_testbed.py and reset.py
+  evaluation/benchmark.sh  evaluation/benchmark.py (Python, not shell)
+  evaluation/evaluate.py   one script per result: detection/eval_request.py,
+                           detection/train_mouse.py, detection/plot_*.py,
+                           evaluation/plot_checkout.py
+  evaluation/results/      evaluation/results/
 
 Setup
 
@@ -67,8 +83,8 @@ Stop everything:
 
 Proxy (src/)
 
-proxy.py forwards everything to Juice Shop and logs each request to
-results/raw/proxy/<start time>.csv. On top of that:
+prototype.py forwards everything to Juice Shop and logs each request to
+evaluation/results/raw/proxy/<start time>.csv. On top of that:
 
   checkout_guard.py  one checkout per basket at a time, and re-checks stock
                      before a checkout goes through
@@ -80,7 +96,7 @@ results/raw/proxy/<start time>.csv. On top of that:
                      request RF, telemetry.py and mouse_model.py
   config.py          thresholds and rates
   mouse.py           receives mouse positions from every page (MouseReader
-                     in proxy.py) and saves them to results/raw/mouse/
+                     in prototype.py) and saves them to evaluation/results/raw/mouse/
   telemetry.py       scores 0.8 for sessions that shop while barely moving
                      the mouse (API-only bots, plain Playwright clicks)
   mouse_model.py     scores each session's mouse movements with the Random
@@ -94,22 +110,22 @@ Parts can be switched off for the ablation runs, e.g.
 
 To run it outside Docker against Juice Shop on :3000:
 
-  uv run python src/proxy.py
+  uv run python src/prototype.py
 
 Mouse model (detection/)
 
 Random Forest trained on the Iliou et al. (2021) Web Bot Detection Dataset
 (https://m4d.iti.gr/web-bot-detection-dataset/, CC BY-NC-SA) plus our Juice
-Shop sessions: humans in results/raw/mouse/human/, bots from mouse_bot runs.
+Shop sessions: humans in evaluation/results/raw/mouse/human/, bots from mouse_bot runs.
 The dataset isn't in the repo; the first command downloads it to data/.
 
   uv run python detection/download_data.py
   uv run python detection/train_mouse.py
 
 This saves src/models/mouse_rf.joblib and the cross-validation scores in
-results/mouse_model.json. Features are in src/mouse_features.py.
+evaluation/results/mouse_model.json. Features are in src/mouse_features.py.
 
-Graphs from those scores go in results/figures/:
+Graphs from those scores go in evaluation/results/figures/:
 
   uv run --with matplotlib python detection/plot_mouse.py
 
@@ -127,7 +143,7 @@ without the 3 features the proxy always sends as 0:
 
 To check what the saved and retrained request RF would score live, this
 replays logged human and mouse_bot proxy sessions through the proxy's scoring
-code and saves results/request_replay.json:
+code and saves evaluation/results/request_replay.json:
 
   uv run python detection/replay_request.py
 
@@ -135,10 +151,10 @@ Checkout comparison
 
 Runs each bot that places orders 3 times against Juice Shop directly and 3
 times through the proxy, resetting before every run. Orders are counted with
-Juice Shop's accountant account. Results go in results/checkout_comparison.csv.
+Juice Shop's accountant account. Results go in evaluation/results/checkout_comparison.csv.
 Takes about 20 minutes with the stack up:
 
-  uv run python evaluation/compare_checkout.py
+  uv run python evaluation/benchmark.py
   uv run --with matplotlib python evaluation/plot_checkout.py
 
 Rate limiting sweep (Jiyou, evaluation/rate_limit/)
@@ -158,14 +174,14 @@ CAPTCHA tests (Weng Xuan, evaluation/captcha/)
 sweep_one.ps1 and test_adaptive_captcha.ps1 raise a session's score with
 failed logins and then try to check out through the proxy. The Python scripts
 build rq3_evidence_table.csv, sweep_2d_matrix.csv and the captcha_* figures
-from the proxy logs in results/raw/proxy/. They use paths from Weng Xuan's
+from the proxy logs in evaluation/results/raw/proxy/. They use paths from Weng Xuan's
 laptop, so change PROXY_DIR / OUT / BASE at the top before running.
 
 Bots (evaluation/bots/)
 
 Every bot takes --base-url (default http://127.0.0.1:3000, the unprotected
 baseline). Use --base-url http://127.0.0.1:8080 to go through the proxy. Output
-goes to results/raw/<bot>/. Bots that need accounts register fresh throwaway
+goes to evaluation/results/raw/<bot>/. Bots that need accounts register fresh throwaway
 ones, so they run unattended after a reset.
 
   uv run python evaluation/bots/<bot>.py [--base-url URL] [--help]
@@ -210,7 +226,7 @@ ones, so they run unattended after a reset.
     --mode teleport (plain Playwright clicks), straight (straight lines at
     a steady speed) or humanjs (curved, human-like paths, cycling through
     HumanJS's four personalities). Sessions used are saved to
-    results/raw/mouse_bot/ so train_mouse.py can label them.
+    evaluation/results/raw/mouse_bot/ so train_mouse.py can label them.
 
 Helper modules (not run directly):
   juice_shop_functions.py, parse_qty.py, testbed.py
@@ -219,7 +235,7 @@ Offline unit tests (no target needed):
 
   cd evaluation/bots && uv run python -m unittest test_direct_api_purchase_bot
 
-Existing results (results/raw/)
+Existing results (evaluation/results/raw/)
 
 Timestamps like YYYYMMDDTHHMMSS are local time (MYT); a trailing Z is UTC.
 

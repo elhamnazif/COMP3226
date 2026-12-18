@@ -20,7 +20,7 @@ def Test():
             for n in range(NTRIALS):
                 bot[0](url)
 
-#Parse the times recorded in times.csv and times.txt in results/raw/<bot>
+#Parse the times recorded in times.csv and times.txt in evaluation/results/raw/<bot>
 #Also returns the DataFrames if you want to use it for plotting or analysis
 def GetTimes():
     freqTimes = BOTS[0][1]()
