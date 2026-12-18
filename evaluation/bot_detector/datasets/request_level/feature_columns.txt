@@ -16,4 +16,3 @@ cart_add_count
 cart_remove_count
 cart_update_count
 checkout_submit_count
-other_shopping_count
