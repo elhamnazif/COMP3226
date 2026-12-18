@@ -56,8 +56,8 @@ The CAPTCHA needs Cloudflare Turnstile keys in a .env file in the repo root
 (ours aren't included). Cloudflare's test keys always pass and work on
 localhost:
 
-  TURNSTILE_SITE_KEY=1x00000000000000000000AA
-  TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+  TURNSTILE_SITE_KEY=0x4AAAAAAGT47T4WytZhNgGO
+  TURNSTILE_SECRET_KEY=0x4AAAAAAGT47X2EMU9yNngFUocLzYT6pus
 
 Testbed
 
