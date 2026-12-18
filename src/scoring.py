@@ -133,9 +133,9 @@ def on_request(event):
 
     # Track EVERY request for RF features (must come AFTER method/path are set).
     _cleanup_trackers(session, now)
-    all_requests[session].append((now, method, path))
     action_name = _classify_shopping_action(method, path)
     if action_name:
+        all_requests[session].append((now, method, path))
         shopping_actions[session][action_name] += 1
 
     # 1. Failed authentication attempts.
