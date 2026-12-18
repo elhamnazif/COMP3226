@@ -13,3 +13,4 @@ results/raw/proxy/20261214T054*.csv
 results/raw/proxy/20261214T062*.csv
 results/raw/mouse/20261214T*.jsonl
 evaluation/bot_detector/recovered_http_candidates*/
+results/raw/mouse/20261218T044150Z.jsonl
